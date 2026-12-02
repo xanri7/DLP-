@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NEON SENTINEL</title>
+<style>
+:root{--bg:#07080f;--panel:#10121f;--line:#23264a;--text:#e6e8ff;--dim:#8a8fb8;--cyan:#00f0ff;--pink:#ff2bd6;--green:#39ff88;--amber:#ffc23d;--red:#ff4d6d}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
+header{display:flex;align-items:center;gap:16px;padding:14px 20px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{margin:0;font-size:18px;letter-spacing:3px;color:var(--cyan);text-shadow:0 0 12px var(--cyan)}h1 span{color:var(--pink);text-shadow:0 0 12px var(--pink)}
+nav{display:flex;gap:6px;flex-wrap:wrap;flex:1}main{padding:20px;max-width:1200px;margin:auto}
+button,input,select{font:inherit;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:6px 12px}
+button{cursor:pointer}button:hover,nav button[aria-current=page]{border-color:var(--cyan);box-shadow:0 0 8px var(--cyan)}
+:focus-visible{outline:2px solid var(--pink);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px}.card b{display:block;font-size:30px;color:var(--cyan)}
+.wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:10px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--dim);font-weight:normal}
+.tag{padding:2px 8px;border-radius:999px;border:1px solid currentColor;font-size:12px}
+.LOW,.ALLOW,.MONITOR{color:var(--green)}.MEDIUM,.ALERT{color:var(--amber)}.HIGH,.ENFORCE{color:var(--pink)}.CRITICAL,.BLOCK{color:var(--red)}
+form.row{display:flex;gap:8px;margin:0 0 14px;flex-wrap:wrap}#err{color:var(--red);min-height:1.5em}
+#login,.account{max-width:340px;margin:12vh auto;display:grid;gap:10px}#login label,.account label{display:grid;gap:4px;color:var(--dim)}.account{margin-top:0}
+[hidden]{display:none!important}@media(max-width:600px){nav{order:3;flex-basis:100%}header{justify-content:space-between}}
+</style></head><body>
+<header><h1>NEON<span>SENTINEL</span></h1><nav id="nav" hidden></nav><button id="logout" hidden>Logout</button></header>
+<main><p id="err" role="alert"></p>
+<form id="login" hidden><label>Username<input name="username" autocomplete="username" required></label>
+<label>Password<input name="password" type="password" autocomplete="current-password" required></label><button>Login</button></form>
+<section id="view"></section></main>
+<script>
+const $=s=>document.querySelector(s),err=m=>$("#err").textContent=m||"";
+const el=(t,p={},...k)=>{const e=Object.assign(document.createElement(t),p);e.append(...k.flat().filter(x=>x!=null));return e};
+const tag=v=>el("span",{className:"tag "+v,textContent:v});
+async function api(path,method="GET",body){
+  const r=await fetch("/api/v1"+path,{method,headers:{"Content-Type":"application/json"},body:body&&JSON.stringify(body)});
+  const j=r.status===204?{}:await r.json().catch(()=>({}));
+  if(r.status===401&&path!=="/auth/login"){showLogin();throw new Error("Please log in")}
+  if(!r.ok)throw new Error(j.error?.message||"Request failed ("+r.status+")");return j.data}
+const table=(rows,cols)=>rows.length?el("div",{className:"wrap"},el("table",{},el("thead",{},el("tr",{},cols.map(([h])=>el("th",{textContent:h})))),
+  el("tbody",{},rows.map(r=>el("tr",{},cols.map(([,f])=>{const v=f(r);return el("td",{},v instanceof Node?v:String(v??"—"))})))))):el("p",{textContent:"Nothing here yet."});
+const time=s=>s?s.replace("T"," ").slice(0,19):"—";
+const views={
+  async Overview(){const [p,i,e]=await Promise.all([api("/policies"),api("/incidents"),api("/events?limit=500")]);const open=i.filter(x=>x.status==="OPEN"||x.status==="INVESTIGATING");
+    return [el("div",{className:"cards"},[["Open incidents",open.length],["Critical",open.filter(x=>x.severity==="CRITICAL").length],["Events",e.length],["Active policies",p.filter(x=>x.enabled).length]]
+      .map(([l,n])=>el("div",{className:"card"},el("b",{textContent:n}),l))),el("h2",{textContent:"Latest incidents"}),incidentTable(i.slice(0,8))]},
+  async Policies(){const p=await api("/policies"),name=el("input",{placeholder:"New policy name",required:true,ariaLabel:"New policy name"});
+    const f=el("form",{className:"row",onsubmit:e=>{e.preventDefault();act(()=>api("/policies","POST",{name:name.value}))}},name,el("button",{textContent:"Create"}));
+    return [f,table(p,[["Name",x=>x.name],["Mode",x=>el("button",{onclick:()=>act(()=>api("/policies/"+x.policy_id,"PATCH",{mode:x.mode==="MONITOR"?"ENFORCE":"MONITOR"}))},tag(x.mode))],
+      ["Default",x=>tag(x.default_action)],["Enabled",x=>el("button",{textContent:x.enabled?"ON":"OFF",onclick:()=>act(()=>api("/policies/"+x.policy_id,"PATCH",{enabled:!x.enabled}))})],["Version",x=>x.version],["Updated",x=>time(x.updated_at)]])]},
+  async Incidents(){return incidentTable(await api("/incidents"),true)},
+  async Events(){return table(await api("/events?limit=200"),[["Time",x=>time(x.event_timestamp)],["Channel",x=>x.channel],["Type",x=>x.event_type],["Decision",x=>x.decision?tag(x.decision):"—"],["Sensitive",x=>(x.findings_metadata.sensitive_types||[]).join(", ")||"—"]])},
+  async Audit(){return table(await api("/audit-logs"),[["Time",x=>time(x.created_at)],["Action",x=>x.action],["Target",x=>x.target_type],["Id",x=>x.target_id],["Status",x=>x.details.status]])},
+  async Account(){const pw=(n,l)=>el("label",{},l,el("input",{name:n,type:"password",required:true,minLength:n==="current_password"?1:12,autocomplete:n==="current_password"?"current-password":"new-password"}));
+    return el("form",{className:"account",onsubmit:async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+      if(d.new_password!==d.confirm)return err("New passwords do not match");
+      try{await api("/auth/password","POST",{current_password:d.current_password,new_password:d.new_password});showLogin();err("Password changed. Please log in again.")}catch(x){err(x.message)}}},
+      el("h2",{textContent:"Change password"}),pw("current_password","Current password"),pw("new_password","New password (12+ characters)"),pw("confirm","Confirm new password"),el("button",{textContent:"Change password"}))}};
+function incidentTable(rows,edit){return table(rows,[["Opened",x=>time(x.created_at)],["Title",x=>x.title],["Severity",x=>tag(x.severity)],
+  ["Status",x=>edit?el("select",{ariaLabel:"Status of "+x.title,onchange:e=>act(()=>api("/incidents/"+x.incident_id,"PATCH",{status:e.target.value}))},
+    ["OPEN","INVESTIGATING","RESOLVED","CLOSED"].map(s=>el("option",{value:s,textContent:s,selected:s===x.status}))):x.status]])}
+let current="Overview";
+async function show(name){current=name;err();for(const b of $("#nav").children)b.textContent===name?b.setAttribute("aria-current","page"):b.removeAttribute("aria-current");
+  try{$("#view").replaceChildren(...[await views[name]()].flat())}catch(e){err(e.message)}}
+const act=async f=>{try{await f();show(current)}catch(e){err(e.message)}};
+function showLogin(){$("#login").hidden=false;$("#nav").hidden=$("#logout").hidden=true;$("#view").replaceChildren()}
+function showApp(){$("#login").hidden=true;$("#nav").hidden=$("#logout").hidden=false;show(current)}
+$("#nav").append(...Object.keys(views).map(n=>el("button",{textContent:n,onclick:()=>show(n)})));
+$("#login").onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+  try{await api("/auth/login","POST",d);e.target.reset();err();showApp()}catch(x){err(x.message)}};
+$("#logout").onclick=async()=>{await api("/auth/logout","POST",{}).catch(()=>{});showLogin()};
+api("/policies").then(showApp,()=>{});
+</script></body></html>

@@ -1,0 +1,2 @@
+# Server API (Phase 3) — extra to the root requirements.txt
+flask>=3.0
