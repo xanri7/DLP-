@@ -1,5 +1,4 @@
 """Phase 3: admin REST API (Flask) over the Phase 1 managers. JSON in, {"data"}/{"error"} out."""
-import os
 from functools import wraps
 from flask import Flask,jsonify,request,session
 from server.database.connection import db
@@ -14,8 +13,10 @@ from server.safe_regex import attach_regex_guard
 from server.auto_incidents import attach_auto_incidents
 from server.dashboard import attach_dashboard
 from server.password_change import attach_password_change
+from server.login_limit import attach_login_limit
+from server.secret_key import load_secret_key
 def create_app(db_path=None,secret=None):
-    app=Flask(__name__); app.config.update(SECRET_KEY=secret or os.environ.get("NEON_SECRET_KEY") or os.urandom(32),
+    app=Flask(__name__); app.config.update(SECRET_KEY=secret or load_secret_key(db_path),
         SESSION_COOKIE_HTTPONLY=True,SESSION_COOKIE_SAMESITE="Strict")
     ok=lambda d,code=200: (jsonify(data=d),code)
     err=lambda code,msg,status: (jsonify(error={"code":code,"message":msg}),status)
@@ -100,7 +101,7 @@ def create_app(db_path=None,secret=None):
     @app.post("/api/v1/devices")
     @admin
     def new_device(): return ok({"device_id":add_device(db_path=db_path,**body())},201)
-    attach_audit(app,db_path); attach_regex_guard(app); attach_auto_incidents(app,db_path); attach_dashboard(app); attach_password_change(app,db_path)
+    attach_audit(app,db_path); attach_regex_guard(app); attach_auto_incidents(app,db_path); attach_dashboard(app); attach_password_change(app,db_path); attach_login_limit(app)
     return app
 if __name__=="__main__":
     from server.database.connection import initialize_database
