@@ -41,8 +41,8 @@ def main():
         )
         # Login lockouts are keyed by IP + normalized username.
         conn.execute(
-            "DELETE FROM login_failures WHERE k LIKE ?",
-            ("%|" + username.casefold(),),
+            "DELETE FROM login_failures WHERE substr(k, instr(k, '|') + 1) = ?",
+            (username.casefold(),),
         )
 
     print(f"Password reset for administrator '{username}'.")
