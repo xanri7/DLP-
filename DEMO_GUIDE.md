@@ -22,22 +22,15 @@ Install dependencies:
 py -m pip install -r requirements.txt
 ```
 
-Initialize the database and seed the sample DLP policy:
-
-```powershell
-py run.py init-db
-py -m server.real_world_rules
-```
-
-The seed operation is safe to repeat. It creates the **Real-World Protection** policy and its sensitive-data types/rules if they do not already exist.
-
 ## 2. Start the Server
 
-In PowerShell window 1:
+In PowerShell window 1, run:
 
 ```powershell
-py -m server.api_routes
+py run.py
 ```
+
+This single command initializes/migrates the database, seeds the default sensitive-data types and **Real-World Protection** policy/rules if they do not already exist, and starts the API/dashboard. You no longer need to run separate database initialization, rule seeding, or API startup commands.
 
 Open http://127.0.0.1:5000 in your browser.
 
@@ -70,8 +63,10 @@ Open PowerShell window 2 in the repository folder. Set the values using the devi
 $env:DLP_SERVER_URL = "http://127.0.0.1:5000"
 $env:DLP_DEVICE_ID = "demo-pc"
 $env:DLP_API_TOKEN = "PASTE_THE_DEVICE_TOKEN_HERE"
-py -m agent.main
+py run.py agent
 ```
+
+The Agent launcher starts the existing `agent/main.py` runtime, including policy polling, clipboard/USB monitoring, local enforcement, and the durable event queue. The direct command `py -m agent.main` is also supported.
 
 Watch the Agent log. It should start, contact the Server, and download the current policy bundle. The cache is stored under:
 
@@ -161,10 +156,10 @@ Set-Clipboard "AKIAIOSFODNN7EXAMPLE"
 
 4. Observe the Agent log: it should still detect the AWS key, decide `BLOCK`, and clear the clipboard using its cached policy.
 5. Confirm that the pending event queue file now contains queued metadata. It must not contain the raw clipboard value.
-6. Restart the Server:
+6. Restart the Server with the same one-command startup:
 
 ```powershell
-py -m server.api_routes
+py run.py
 ```
 
 7. Wait for the next policy refresh/heartbeat cycle (default: 60 seconds), or generate another test event to trigger a queue flush.
