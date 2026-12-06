@@ -4,13 +4,11 @@ import hashlib,json,secrets
 from flask import jsonify,request,session
 from server.database.connection import db
 from server.policies.policy_manager import get_policies,get_policy_bundle
-from server.policies.policy_engine import evaluate_event
 from server.policies.rule_manager import list_sensitive_types
 from server.auto_incidents import record_with_incident
 DDL="""CREATE TABLE IF NOT EXISTS device_tokens(device_id TEXT PRIMARY KEY REFERENCES devices(device_id) ON DELETE CASCADE,
 token_hash TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL DEFAULT(strftime('%Y-%m-%dT%H:%M:%fZ','now')))"""
 NOW="strftime('%Y-%m-%dT%H:%M:%fZ','now')"
-RANK={"NO_MATCH":0,"ALLOW":1,"ALERT":2,"BLOCK":3}
 META=("file_extension","file_size","source_type","destination_type","sensitive_types","detection_count","matched_pattern_ids",
       "application","process_name","file_count","classification","source_pattern_id")
 err=lambda code,msg,status: (jsonify(error={"code":code,"message":msg}),status)
@@ -23,15 +21,6 @@ def policy_doc(db_path=None):
         for r in b["rules"]: r["sensitive_type"]=code.get(r["sensitive_type_id"])
     doc={"policies":pols,"sensitive_types":[{k:t[k] for k in ("code","name","pattern")} for t in types if t["enabled"]]}
     doc["version"]=sha(json.dumps(doc,sort_keys=True))[:16]; return doc
-def decide(event,db_path=None):
-    """The strictest decision over all enabled policies (BLOCK > ALERT > ALLOW)."""
-    best={"decision":"NO_MATCH","policy_id":None,"enforcement_required":False}
-    for p in get_policies(db_path):
-        if not p["enabled"]: continue
-        r=evaluate_event(p["policy_id"],event,db_path)
-        if (RANK[r["decision"]],r["enforcement_required"])>(RANK[best["decision"]],best["enforcement_required"]):
-            best={"decision":r["decision"],"policy_id":p["policy_id"],"enforcement_required":r["enforcement_required"]}
-    return best
 def to_event(b,device_id):
     """Map the Agent's report (common/contracts.py EventReport + detection result) to the server's event shape."""
     if "content" in b: raise ValueError("Raw content must never be sent to the server")
