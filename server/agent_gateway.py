@@ -1,5 +1,5 @@
-"""Phase 13: server side of the Agent link. The admin issues a token per device; the Agent sends it as
-'Authorization: Bearer <token>' to /api/v1/agent/heartbeat, /policy and /events. Raw content is refused."""
+"""Server gateway: distributes authoritative policies and audits decisions made locally by authenticated Agents.
+Raw clipboard/file content is refused."""
 import hashlib,json,secrets
 from flask import jsonify,request,session
 from server.database.connection import db
@@ -95,6 +95,9 @@ def attach_agent_gateway(app,db_path=None):
             return err("bad_request","Agent decision is required and must be valid",400)
         if type(b.get("enforcement_required",False)) is not bool:
             return err("bad_request","enforcement_required must be boolean",400)
+        for field in ("policy_id","policy_version","matched_rule_id"):
+            if b.get(field) is not None and not isinstance(b[field],str):
+                return err("bad_request",field+" must be a string or null",400)
         ev=to_event(b,did)
         ev.update(decision=decision,policy_id=b.get("policy_id"))
         ev["findings_metadata"]["policy_version"]=b.get("policy_version")
