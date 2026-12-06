@@ -106,6 +106,6 @@ def create_app(db_path=None,secret=None):
     attach_audit(app,db_path); attach_regex_guard(app); attach_auto_incidents(app,db_path); attach_dashboard(app); attach_password_change(app,db_path); attach_login_limit(app,db_path); attach_search(app,db_path); attach_agent_gateway(app,db_path)
     return app
 if __name__=="__main__":
-    from server.database.connection import initialize_database
-    import os  # NEON_HOST=0.0.0.0 lets Agents on other lab machines connect (plain HTTP: test network only)
-    initialize_database(); create_app().run(host=os.environ.get("NEON_HOST","127.0.0.1"),port=int(os.environ.get("NEON_PORT","5000")))
+    # Keep the legacy module entry point consistent with the unified Server startup.
+    from run import start_server
+    start_server()
