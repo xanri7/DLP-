@@ -9,6 +9,7 @@ from agent.channels.usb import monitor_usb
 from agent.client import AgentClient
 from agent.config import AgentConfig
 from agent.detection import analyze_event
+from agent.event_queue import PendingEventQueue
 from agent.enforcement import apply_decision
 from agent.policy import PolicyCache
 from agent.polling import PolicyPoller
@@ -48,7 +49,7 @@ def build_event_report(event,findings,decision):
         "matched_rule_id":decision.get("matched_rule_id"),
         "enforcement_required":bool(decision.get("enforcement_required"))}
 
-def process_event(event,cache,client,config):
+def process_event(event,cache,client,config,pending_queue=None):
     findings=analyze_event(event,cache.bundle)
     # The Agent always decides locally from the last validated Server policy bundle.
     # Server responses are telemetry acknowledgements only and never override enforcement.
@@ -56,18 +57,18 @@ def process_event(event,cache,client,config):
     enforcement=apply_decision(event,decision,
         enforce_clipboard_block=config.enforce_clipboard_block,
         enforce_usb_removal=config.enforce_usb_removal)
-    server_recorded=False
-    if client:
+    report=build_event_report(event,findings,decision)
+    if pending_queue is not None:
+        # Persist first, then attempt delivery; this survives a crash during network reporting.
+        pending_queue.add(report,enforcement)
+        if client:
+            pending_queue.flush(client)
+    elif client:
         try:
-            client.report_event(build_event_report(event,findings,decision))
-            server_recorded=True
-        except Exception:
-            logger.warning("Could not report event; local decision and enforcement remain active",exc_info=True)
-    if client and server_recorded:
-        try:
+            client.report_event(report)
             client.report_enforcement(event.event_id,enforcement)
         except Exception:
-            logger.warning("Could not update final enforcement status on Server",exc_info=True)
+            logger.warning("Could not report event; local decision and enforcement remain active",exc_info=True)
     logger.info("Event id=%s channel=%s types=%s decision=%s enforcement_required=%s enforcement=%s",
         event.event_id,event.channel,findings["sensitive_types"],decision.get("decision"),
         decision.get("enforcement_required",False),enforcement)
@@ -80,8 +81,9 @@ def main():
     stop=threading.Event()
     events=queue.Queue(maxsize=1000)
     cache=PolicyCache(config.state_dir/"policy.json")
+    pending_queue=PendingEventQueue(config.state_dir/"pending_events.json")
     client=AgentClient(config.server_url,config.api_token) if config.server_url else None
-    poller=PolicyPoller(client,cache,config.poll_interval,stop)
+    poller=PolicyPoller(client,cache,config.poll_interval,stop,pending_queue)
     if client:
         poller.refresh_once()
         poller.start()
@@ -102,7 +104,7 @@ def main():
         while not stop.is_set():
             try: event=events.get(timeout=0.5)
             except Empty: continue
-            try: process_event(event,cache,client,config)
+            try: process_event(event,cache,client,config,pending_queue)
             except Exception: logger.exception("Event processing failed id=%s",event.event_id)
             finally: events.task_done()
     finally:
