@@ -17,7 +17,7 @@ def read_clipboard():
 def create_clipboard_event(content):
     return ChannelEvent(event_id=str(uuid.uuid4()),channel="CLIPBOARD",event_type="COPY",
         timestamp=datetime.now(timezone.utc).isoformat(),content_type="TEXT",
-        content_length=len(content),content=content)
+        content_length=len(content),content=content,metadata={"clipboard_char_count":len(content)})
 
 def monitor_clipboard(stop_event=None,interval=1.0):
     previous=None

@@ -1,6 +1,5 @@
 """Best-effort Windows removable-drive monitor; does not prevent file writes."""
 import ctypes
-import logging
 import os
 import string
 import uuid
@@ -8,7 +7,6 @@ from datetime import datetime,timezone
 from pathlib import Path
 from common.contracts import ChannelEvent
 
-logger=logging.getLogger(__name__)
 TEXT_EXTENSIONS={".txt",".csv",".log",".json",".xml",".html",".htm",".md"}
 SKIP={"$recycle.bin","system volume information"}
 
@@ -37,10 +35,10 @@ def monitor_usb(stop_event, interval=3.0, max_file_bytes=2*1024*1024):
                         if seen.get(key)==signature: continue
                         seen[key]=signature
                         content=_content(path,max_file_bytes)
-                        yield ChannelEvent(
-                            event_id=str(uuid.uuid4()),channel="USB",event_type="FILE_WRITE",
+                        yield ChannelEvent(event_id=str(uuid.uuid4()),channel="USB",event_type="FILE_WRITE",
                             timestamp=datetime.now(timezone.utc).isoformat(),
                             content_type="TEXT" if content else "FILE_METADATA",
-                            content_length=len(content) if content else stat.st_size,content=content)
+                            content_length=len(content) if content else stat.st_size,content=content,
+                            metadata={"file_extension":path.suffix.lower().lstrip("."),"file_size":stat.st_size})
                     except OSError: continue
         stop_event.wait(interval)

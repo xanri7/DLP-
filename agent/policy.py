@@ -57,12 +57,15 @@ class PolicyCache:
         if not self.bundle:
             return {"decision":"ALERT","mode":"MONITOR","reason":"NO_POLICY","policy_version":None,"matched_rule_id":None}
         b = self.bundle
-        meta = findings
+        meta = dict(event.metadata)
+        meta.update(findings)
         for r in sorted(b["rules"], key=lambda x:x.get("priority",100)):
             if not r.get("enabled", True): continue
-            if r.get("event_type","*") not in ("*",event.event_type): continue
-            if r.get("channel","*") not in ("*",event.channel): continue
-            if r.get("sensitive_type") and r["sensitive_type"] not in meta.get("sensitive_types",[]): continue
+            if r.get("event_type","*").casefold() not in ("*",event.event_type.casefold()): continue
+            if r.get("channel","*").casefold() not in ("*",event.channel.casefold()): continue
+            sensitive_type = r.get("sensitive_type")
+            if sensitive_type and sensitive_type not in meta.get("sensitive_types",[]): continue
             if r.get("file_extension") and r["file_extension"].lower().lstrip(".") != str(meta.get("file_extension","")).lower().lstrip("."): continue
+            if r.get("destination_type") and r["destination_type"] != meta.get("destination_type"): continue
             return {"decision":r["action"],"mode":b["mode"],"reason":"RULE_MATCH","policy_version":b["version"],"matched_rule_id":r.get("rule_id")}
         return {"decision":b["default_action"],"mode":b["mode"],"reason":"DEFAULT_ACTION","policy_version":b["version"],"matched_rule_id":None}

@@ -32,12 +32,12 @@ def process_event(event,cache,client,config):
     logger.info("Event id=%s channel=%s types=%s decision=%s mode=%s enforcement=%s",
         event.event_id,event.channel,findings["sensitive_types"],decision["decision"],decision["mode"],status)
     if client:
-        report={"event_id":event.event_id,"channel":event.channel,"event_type":event.event_type,
-            "event_timestamp":event.timestamp,"findings_metadata":{
-            "sensitive_types":findings["sensitive_types"],
+        metadata=dict(event.metadata)
+        metadata.update({"sensitive_types":findings["sensitive_types"],
             "matched_pattern_ids":findings["matched_pattern_ids"],
-            "detection_count":findings["detection_count"],
-            "content_length":event.content_length},
+            "detection_count":findings["detection_count"]})
+        report={"event_id":event.event_id,"channel":event.channel,"event_type":event.event_type,
+            "event_timestamp":event.timestamp,"findings_metadata":metadata,
             "decision":decision["decision"],"policy_id":cache.bundle["policy_id"] if cache.bundle else None,
             "enforcement_status":status}
         try: client.report_event(report)
