@@ -33,24 +33,29 @@ This single command:
 
 The Server listens on `http://127.0.0.1:5000` by default. You can also use `python run.py server`.
 
-On first setup, open http://127.0.0.1:5000 in your browser. The dashboard automatically displays a **Create Administrator** page when no administrator exists. Choose a username and a password of at least 12 characters, then sign in. This one-time setup page is disabled automatically after the first administrator is created.
+On first startup, the Server automatically creates the demo administrator:
+
+- Username: `xan`
+- Password: `1111`
+
+Sign in at the dashboard, then change this default password immediately from **Account**. This weak password is for the isolated project demo only; do not expose the Server to an untrusted network while it is active.
 
 After signing in, register a device and issue its bearer token. On the Policies page, switch **Real-World Protection** from `MONITOR` to `ENFORCE` if you want its BLOCK rules to trigger endpoint mitigation. MONITOR records decisions without enforcing them.
 
-### Start the Windows Agent
+### Deploy the Windows Agent on a separate machine
 
-Configure the Agent in a second PowerShell window:
+The endpoint machine needs **only the `agent/` folder**. Copy that folder from this repository to the Windows endpoint; do not copy the Server, root `run.py`, or database.
+
+From the directory containing the copied `agent` folder:
 
 ```powershell
-$env:DLP_SERVER_URL = "http://127.0.0.1:5000"
-$env:DLP_DEVICE_ID = "YOUR_DEVICE_ID"
-$env:DLP_API_TOKEN = "YOUR_DEVICE_TOKEN"
-python run.py agent
+py -m pip install -r agent\requirements.txt
+py -m agent
 ```
 
-The Agent entry point is `agent/main.py`; `python -m agent.main` remains supported as an equivalent direct start command. The unified launcher uses the same Agent configuration and startup flow.
+On its first launch, the Agent asks for the Server's LAN URL, Device ID, and device API token. It saves these locally under `%USERPROFILE%\.neon_sentinel\agent_config.json`. Every later launch is just `py -m agent`.
 
-For isolated lab machines, configure `NEON_HOST=0.0.0.0` on the Server and explicitly set `DLP_ALLOW_INSECURE_HTTP=true` on the Agent if using HTTP. Do not expose the Flask development server over the public Internet.
+Use the Server machine's LAN IP (for example, `http://192.168.1.10:5000`), **not** `127.0.0.1`. HTTP requires explicit confirmation for an isolated lab LAN; use HTTPS outside that environment. Register the device and issue its token in the Server dashboard first.
 
 For database initialization without starting the Server, use `python run.py init-db`.
 
