@@ -33,14 +33,9 @@ This single command:
 
 The Server listens on `http://127.0.0.1:5000` by default. You can also use `python run.py server`.
 
-On first setup, create the administrator account once. In a second PowerShell window, run:
+On first setup, open http://127.0.0.1:5000 in your browser. The dashboard automatically displays a **Create Administrator** page when no administrator exists. Choose a username and a password of at least 12 characters, then sign in. This one-time setup page is disabled automatically after the first administrator is created.
 
-```powershell
-$body = @{ username = "admin"; password = "REPLACE_WITH_A_LONG_UNIQUE_PASSWORD" } | ConvertTo-Json
-Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5000/api/v1/auth/setup" -ContentType "application/json" -Body $body
-```
-
-Open the dashboard, log in, register a device, and issue its bearer token. On the Policies page, switch **Real-World Protection** from `MONITOR` to `ENFORCE` if you want its BLOCK rules to trigger endpoint mitigation. MONITOR records decisions without enforcing them.
+After signing in, register a device and issue its bearer token. On the Policies page, switch **Real-World Protection** from `MONITOR` to `ENFORCE` if you want its BLOCK rules to trigger endpoint mitigation. MONITOR records decisions without enforcing them.
 
 ### Start the Windows Agent
 
