@@ -3,11 +3,24 @@ import json
 import os
 from dataclasses import dataclass
 from pathlib import Path
+from urllib.parse import urlsplit
 
 
 def _bool(name, default):
     value = os.getenv(name)
     return default if value is None else value.strip().lower() in {"1", "true", "yes", "on"}
+
+
+def _normalize_server_url(value):
+    value = value.strip().rstrip("/")
+    if not value:
+        return ""
+    if "://" not in value:
+        value = f"http://{value}"
+    parsed = urlsplit(value)
+    if not parsed.port and parsed.scheme in {"http", "https"} and parsed.hostname:
+        value = f"{value}:5000"
+    return value.rstrip("/")
 
 
 @dataclass(frozen=True)
@@ -43,7 +56,7 @@ class AgentConfig:
 
 
 def load_agent_config():
-    """Load saved settings, or interactively configure the Agent once."""
+    """Load saved settings and allow the Server address to be changed at every launch."""
     default = AgentConfig()
     config_path = default.state_dir / "agent_config.json"
     saved = {}
@@ -54,28 +67,37 @@ def load_agent_config():
     except (FileNotFoundError, OSError, ValueError):
         saved = {}
 
-    # Explicit environment variables take precedence over the saved configuration.
+    # Explicit environment variables take precedence over saved configuration.
+    env_server_url = os.getenv("DLP_SERVER_URL")
     values = {
-        "server_url": os.getenv("DLP_SERVER_URL", saved.get("server_url", default.server_url)).strip().rstrip("/"),
+        "server_url": _normalize_server_url(
+            env_server_url if env_server_url is not None else saved.get("server_url", default.server_url)
+        ),
         "device_id": os.getenv("DLP_DEVICE_ID", saved.get("device_id", default.device_id)),
         "api_token": os.getenv("DLP_API_TOKEN", saved.get("api_token", default.api_token)),
-        "allow_insecure_http": _bool("DLP_ALLOW_INSECURE_HTTP", saved.get("allow_insecure_http", default.allow_insecure_http)),
+        "allow_insecure_http": _bool(
+            "DLP_ALLOW_INSECURE_HTTP", saved.get("allow_insecure_http", default.allow_insecure_http)
+        ),
     }
 
-    if not all(values[k] for k in ("server_url", "device_id", "api_token")):
-        print("\nNEON SENTINEL Agent — first-time setup")
-        print("Enter the Server machine's LAN address, not 127.0.0.1.")
-        if not values["server_url"]:
-            values["server_url"] = input("Server URL (example: http://192.168.1.10:5000): ").strip().rstrip("/")
-        if not values["device_id"]:
-            values["device_id"] = input("Device ID (from Server dashboard): ").strip()
-        if not values["api_token"]:
-            # Use standard input so IDE Run consoles can reliably read the token.
-            # Note: input() displays the token while it is being typed.
-            values["api_token"] = input("Device API token (from Server dashboard; visible while typing): ").strip()
-    # Ask for HTTP consent even when the other settings were loaded from disk.
-    # Otherwise a previously saved configuration with allow_insecure_http=False
-    # skips setup and fails validation without giving the user a chance to approve.
+    print("\nNEON SENTINEL Agent — connection settings")
+    if env_server_url is None:
+        current = values["server_url"] or "not set"
+        entered_url = input(
+            f"Server IP or URL [{current}] (Enter to keep): "
+        ).strip()
+        if entered_url:
+            values["server_url"] = _normalize_server_url(entered_url)
+
+    if not values["device_id"]:
+        values["device_id"] = input("Device ID (from Server dashboard): ").strip()
+    if not values["api_token"]:
+        # Use standard input so IDE Run consoles can reliably read the token.
+        # Note: input() displays the token while it is being typed.
+        values["api_token"] = input(
+            "Device API token (from Server dashboard; visible while typing): "
+        ).strip()
+
     normalized_url = values["server_url"].strip().lower()
     is_local_http = normalized_url.startswith(("http://127.0.0.1", "http://localhost"))
     if normalized_url.startswith("http://") and not is_local_http and not values["allow_insecure_http"]:
@@ -83,11 +105,6 @@ def load_agent_config():
             "This uses HTTP. Is this a trusted isolated lab network or private VPN? [y/N]: "
         ).strip().lower()
         values["allow_insecure_http"] = answer in {"y", "yes"}
-
-    print("DEBUG server_url:", repr(values["server_url"]))
-    print("DEBUG allow_insecure_http:", repr(values["allow_insecure_http"]))
-    print("DEBUG env override:", repr(os.getenv("DLP_ALLOW_INSECURE_HTTP")))
-    print("DEBUG config_path:", str(config_path))
 
     config = AgentConfig(
         server_url=values["server_url"],
@@ -102,5 +119,6 @@ def load_agent_config():
         os.chmod(config_path, 0o600)
     except OSError:
         pass
-    print("Agent settings saved locally. You won't need to enter them again.")
+    print(f"Server set to: {config.server_url}")
+    print("Agent settings saved locally.")
     return config
