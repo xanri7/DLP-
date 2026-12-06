@@ -35,12 +35,6 @@ def start_server():
     app.run(host=host, port=port, debug=False, use_reloader=False)
 
 
-def start_agent():
-    from agent.main import main
-
-    main()
-
-
 def initialize_database_only():
     from server.database.connection import initialize_database
 
@@ -56,16 +50,14 @@ def main():
     parser.add_argument(
         "command",
         nargs="?",
-        choices=("server", "agent", "init-db"),
+        choices=("server", "init-db"),
         default="server",
-        help="server (default), agent, or init-db",
+        help="server (default) or init-db",
     )
     args = parser.parse_args()
 
     if args.command == "server":
         start_server()
-    elif args.command == "agent":
-        start_agent()
     else:
         initialize_database_only()
 
