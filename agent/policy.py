@@ -100,7 +100,7 @@ class PolicyCache:
             candidate={"decision":decision,"policy_id":policy["policy_id"],
                 "enforcement_required":policy["mode"]=="ENFORCE" and decision=="BLOCK",
                 "reason":"RULE_MATCH" if matched else "DEFAULT_ACTION",
-                "policy_version":policy.get("version"),"matched_rule_id":matched}
+                "policy_version":self.version,"matched_rule_id":matched}
             if (_RANK[candidate["decision"]],candidate["enforcement_required"])>(_RANK[best["decision"]],best["enforcement_required"]):
                 best=candidate
         return best
