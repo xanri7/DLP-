@@ -12,8 +12,11 @@ SKIP={"$recycle.bin","system volume information"}
 
 def removable_drives():
     if os.name!="nt": return []
+    kernel32 = ctypes.windll.kernel32
+    kernel32.GetDriveTypeW.argtypes = [ctypes.c_wchar_p]
+    kernel32.GetDriveTypeW.restype = ctypes.c_uint
     return [letter+":\\" for letter in string.ascii_uppercase
-            if ctypes.windll.kernel32.GetDriveTypeW(letter+":\\")==2]
+            if kernel32.GetDriveTypeW(letter+":\\")==2]
 
 def _content(path,limit):
     try:
