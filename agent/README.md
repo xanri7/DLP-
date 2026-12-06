@@ -20,14 +20,23 @@ You can also start it from the directory containing `agent`:
 py -m agent
 ```
 
-On first launch, enter:
-1. The Server machine's LAN URL, for example `http://192.168.1.10:5000` (do not use `127.0.0.1`).
-2. The Device ID registered in the Server dashboard.
-3. The device API token issued by the Server dashboard.
+## Change the Server address
 
-The Agent saves these settings under `%USERPROFILE%\\.neon_sentinel\\agent_config.json`. Later launches need only **Run** in PyCharm or `py -m agent`.
+Every time the Agent starts, it asks:
 
-For HTTP, explicitly confirm that the connection is on an isolated, trusted lab LAN. Use HTTPS outside that environment. Keep the device token private.
+```text
+Server IP or URL [current-address] (Enter to keep):
+```
+
+- Type only the Server IP, e.g. `192.168.68.114` — the Agent adds `http://` and port `5000`.
+- Or enter a full address, e.g. `http://192.168.68.114:5000`.
+- Press **Enter** to keep the current address.
+
+The new address is saved automatically in `%USERPROFILE%\.neon_sentinel\agent_config.json`. Your Device ID and API token are kept, so changing networks does not require registering the device again.
+
+On first launch, also enter the Device ID and API token registered in the Server dashboard.
+
+For HTTP, explicitly confirm that the connection is on an isolated, trusted lab LAN or private VPN. Use HTTPS outside that environment. Keep the device token private.
 
 ## Server-side preparation
 
