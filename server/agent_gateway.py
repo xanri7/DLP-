@@ -101,8 +101,20 @@ def attach_agent_gateway(app,db_path=None):
     def agent_event(did):
         b=request.get_json(silent=True) if request.is_json else None
         if not isinstance(b,dict): return err("bad_request","JSON object body required",400)
-        ev=to_event(b,did); d=decide(ev,db_path); ev.update(decision=d["decision"],policy_id=d["policy_id"])
-        return jsonify(data={"event_id":ev["event_id"],**d,"incident_id":record_with_incident(ev,db_path)}),201
+        decision=b.get("decision")
+        if decision not in ("ALLOW","BLOCK","ALERT","NO_MATCH"):
+            return err("bad_request","Agent decision is required and must be valid",400)
+        if type(b.get("enforcement_required",False)) is not bool:
+            return err("bad_request","enforcement_required must be boolean",400)
+        ev=to_event(b,did)
+        ev.update(decision=decision,policy_id=b.get("policy_id"))
+        ev["findings_metadata"]["policy_version"]=b.get("policy_version")
+        ev["findings_metadata"]["matched_rule_id"]=b.get("matched_rule_id")
+        incident_id=record_with_incident(ev,db_path)
+        return jsonify(data={"event_id":ev["event_id"],"decision":decision,
+            "policy_id":ev["policy_id"],"policy_version":b.get("policy_version"),
+            "enforcement_required":b.get("enforcement_required",False),
+            "incident_id":incident_id}),201
 
     @app.patch("/api/v1/agent/events/<eid>/enforcement")
     @agent
