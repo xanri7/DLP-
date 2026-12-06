@@ -5,7 +5,9 @@ from server.api_routes import create_app
 from server.real_world_rules import seed
 # Exactly what agent/ produces today: EventReport fields + analyze_event() result
 REPORT={"event_id":"a1","channel":"CLIPBOARD","event_type":"COPY","timestamp":"2026-12-06T10:00:00+00:00","content_type":"TEXT","content_length":42,
-        "sensitive_types":["AWS_ACCESS_KEY"],"matched_pattern_ids":["AWS_ACCESS_KEY_V1"],"detection_count":1}
+        "sensitive_types":["AWS_ACCESS_KEY"],"matched_pattern_ids":["AWS_ACCESS_KEY_V1"],"detection_count":1},
+        "decision":"BLOCK","policy_id":"policy-local","policy_version":"local-v1",
+        "matched_rule_id":"local-rule","enforcement_required":True
 class AgentGatewayTests(unittest.TestCase):
  def test_flow(self):
   with tempfile.TemporaryDirectory() as t:
@@ -29,13 +31,14 @@ class AgentGatewayTests(unittest.TestCase):
    self.assertEqual(a.get("/api/v1/agent/policy",headers={**H,"If-None-Match":r.headers["ETag"]}).status_code,304)
    d=a.post("/api/v1/agent/events",json=REPORT,headers=H).get_json()["data"]
    self.assertEqual(d["decision"],"BLOCK"); self.assertIsNotNone(d["incident_id"])
-   self.assertTrue(d["enforcement_required"])
+   self.assertTrue(d["enforcement_required"]); self.assertEqual(d["policy_version"],"local-v1")
    updated=a.patch("/api/v1/agent/events/a1/enforcement",json={"enforcement_status":"APPLIED"},headers=H)
    self.assertEqual(updated.status_code,200)
    with db(p) as x: ev=dict(x.execute("SELECT * FROM events WHERE event_id='a1'").fetchone())
    self.assertEqual(ev["enforcement_status"],"APPLIED")
    self.assertEqual((ev["device_id"],ev["decision"],ev["event_timestamp"]),("pc1","BLOCK",REPORT["timestamp"]))
    self.assertIn('"clipboard_char_count": 42',ev["findings_metadata"])
+   self.assertIn('"policy_version": "local-v1"',ev["findings_metadata"])
    self.assertEqual(a.post("/api/v1/agent/events",json={**REPORT,"event_id":"a2","content":"secret"},headers=H).status_code,400)  # raw content refused
    self.assertNotIn("/api/v1/agent/events",[l["details"]["path"] for l in c.get("/api/v1/audit-logs").get_json()["data"]])
    c.patch("/api/v1/devices/pc1",json={"status":"DISABLED"})
