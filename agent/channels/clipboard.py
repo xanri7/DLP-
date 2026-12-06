@@ -1,55 +1,30 @@
-"""Clipboard monitoring channel.
-
-Reads clipboard text and creates structured events for the Agent.
-Raw clipboard content stays local for detection.
-"""
-
+"""Clipboard polling channel; raw content stays local."""
+import logging
 import time
 import uuid
-from datetime import datetime, timezone
-
+from datetime import datetime,timezone
 import pyperclip
-
 from common.contracts import ChannelEvent
 
+logger=logging.getLogger(__name__)
 
 def read_clipboard():
-    clip = pyperclip.paste()
-    return clip
-
+    try: return pyperclip.paste() or ""
+    except Exception:
+        logger.debug("Clipboard unavailable",exc_info=True)
+        return None
 
 def create_clipboard_event(content):
-    """Create a structured event from newly detected clipboard text."""
-    event = ChannelEvent(
-        event_id=str(uuid.uuid4()),
-        channel="CLIPBOARD",
-        event_type="COPY",
-        timestamp=datetime.now(timezone.utc).isoformat(),
-        content_type="TEXT",
-        content_length=len(content),
-        content=content,
-    )
-    return event
+    return ChannelEvent(event_id=str(uuid.uuid4()),channel="CLIPBOARD",event_type="COPY",
+        timestamp=datetime.now(timezone.utc).isoformat(),content_type="TEXT",
+        content_length=len(content),content=content)
 
-
-def monitor_clipboard():
-    """Yield an event whenever clipboard text changes."""
-    prev_clip = ""
-    while True:
-        time.sleep(2.5)
-        current_clip = read_clipboard()
-        if current_clip != prev_clip:
-            if current_clip:
-                event = create_clipboard_event(current_clip)
-                yield event
-            prev_clip = current_clip
-
-
-def main():
-    """Allow this channel to be run independently for basic testing."""
-    for event in monitor_clipboard():
-        print(f"Clipboard event created: {event.event_id}")
-
-
-if __name__ == '__main__':
-    main()
+def monitor_clipboard(stop_event=None,interval=1.0):
+    previous=None
+    while stop_event is None or not stop_event.is_set():
+        current=read_clipboard()
+        if current is not None and current!=previous:
+            if current: yield create_clipboard_event(current)
+            previous=current
+        if stop_event is None: time.sleep(interval)
+        else: stop_event.wait(interval)
