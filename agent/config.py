@@ -33,8 +33,9 @@ class AgentConfig:
             raise ValueError("DLP_MAX_FILE_BYTES must be at least 1024")
         if not self.server_url or not self.api_token or not self.device_id:
             raise ValueError("Server URL, Device ID, and API token are required")
-        if not self.server_url.startswith("https://"):
-            local = self.server_url.startswith("http://127.0.0.1") or self.server_url.startswith("http://localhost")
+        normalized_url = self.server_url.strip().lower()
+        if not normalized_url.startswith("https://"):
+            local = normalized_url.startswith(("http://127.0.0.1", "http://localhost"))
             if not local and not self.allow_insecure_http:
                 raise ValueError("HTTP is disabled unless explicitly allowed for an isolated lab network")
         self.state_dir.mkdir(parents=True, exist_ok=True)
@@ -55,7 +56,7 @@ def load_agent_config():
 
     # Explicit environment variables take precedence over the saved configuration.
     values = {
-        "server_url": os.getenv("DLP_SERVER_URL", saved.get("server_url", default.server_url)).rstrip("/"),
+        "server_url": os.getenv("DLP_SERVER_URL", saved.get("server_url", default.server_url)).strip().rstrip("/"),
         "device_id": os.getenv("DLP_DEVICE_ID", saved.get("device_id", default.device_id)),
         "api_token": os.getenv("DLP_API_TOKEN", saved.get("api_token", default.api_token)),
         "allow_insecure_http": _bool("DLP_ALLOW_INSECURE_HTTP", saved.get("allow_insecure_http", default.allow_insecure_http)),
@@ -75,8 +76,9 @@ def load_agent_config():
     # Ask for HTTP consent even when the other settings were loaded from disk.
     # Otherwise a previously saved configuration with allow_insecure_http=False
     # skips setup and fails validation without giving the user a chance to approve.
-    is_local_http = values["server_url"].startswith(("http://127.0.0.1", "http://localhost"))
-    if values["server_url"].startswith("http://") and not is_local_http and not values["allow_insecure_http"]:
+    normalized_url = values["server_url"].strip().lower()
+    is_local_http = normalized_url.startswith(("http://127.0.0.1", "http://localhost"))
+    if normalized_url.startswith("http://") and not is_local_http and not values["allow_insecure_http"]:
         answer = input(
             "This uses HTTP. Is this a trusted isolated lab network or private VPN? [y/N]: "
         ).strip().lower()
