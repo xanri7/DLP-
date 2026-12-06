@@ -34,6 +34,11 @@ def create_app(db_path=None,secret=None):
     @app.errorhandler(ValueError)
     def bad(e):
         nf="not found" in str(e).lower(); return err("not_found" if nf else "validation_error",str(e),404 if nf else 400)
+    @app.get("/api/v1/auth/setup-status")
+    def setup_status():
+        with db(db_path) as c:
+            configured = c.execute("SELECT EXISTS(SELECT 1 FROM administrators)").fetchone()[0]
+        return ok({"setup_required": not bool(configured)})
     @app.post("/api/v1/auth/setup")
     def setup():
         b=body() or {}; return ok({"admin_id":create_first_admin(b.get("username"),b.get("password"),db_path)},201)
