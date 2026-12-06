@@ -31,7 +31,14 @@ This single command:
 2. Seeds the default sensitive-data types and the **Real-World Protection** policy/rules (without duplicating existing entries).
 3. Starts the Flask API and dashboard.
 
-The Server listens on `http://127.0.0.1:5000` by default. You can also use `python run.py server`.
+The Server listens on `http://127.0.0.1:5000` by default. For a separate Agent machine, start it with LAN binding from PowerShell:
+
+```powershell
+$env:NEON_HOST = "0.0.0.0"
+python run.py
+```
+
+Allow inbound TCP port `5000` through the Server machine's firewall on the trusted lab network. The root `run.py` is Server-only; it does not start the endpoint Agent.
 
 On first startup, the Server automatically creates the demo administrator:
 
