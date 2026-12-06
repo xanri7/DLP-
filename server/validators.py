@@ -22,7 +22,8 @@ def metadata(v):
     if not isinstance(v,dict): raise ValueError("Metadata must be a dictionary")
     allowed={"file_extension","file_size","source_type","destination_type","sensitive_types",
              "detection_count","matched_pattern_ids","clipboard_char_count","application",
-             "process_name","mime_type","file_count","classification","source_pattern_id"}
+             "process_name","mime_type","file_count","classification","source_pattern_id",
+             "policy_version","matched_rule_id"}
     extra=set(v)-allowed
     if extra: raise ValueError(f"Unsupported metadata fields: {sorted(extra)}")
     for k in ("file_size","detection_count","clipboard_char_count","file_count"):
