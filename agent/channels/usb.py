@@ -8,7 +8,10 @@ import zipfile
 from datetime import datetime,timezone
 from pathlib import Path
 from xml.etree import ElementTree
-from agent.contracts import ChannelEvent
+if __package__ == "agent.channels":
+    from ..contracts import ChannelEvent
+else:
+    from contracts import ChannelEvent
 
 TEXT_EXTENSIONS={".txt",".csv",".log",".json",".xml",".html",".htm",".md",".ini",".yaml",".yml",".sql",".py",".js",".ps1",".bat"}
 OPENXML_EXTENSIONS={".docx",".xlsx",".pptx"}
