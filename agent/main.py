@@ -4,15 +4,26 @@ import queue
 import signal
 import threading
 from queue import Empty
-from agent.channels.clipboard import monitor_clipboard
-from agent.channels.usb import monitor_usb
-from agent.client import AgentClient
-from agent.config import load_agent_config
-from agent.detection import analyze_event
-from agent.event_queue import PendingEventQueue
-from agent.enforcement import apply_decision
-from agent.policy import PolicyCache
-from agent.polling import PolicyPoller
+if __package__:
+    from .channels.clipboard import monitor_clipboard
+    from .channels.usb import monitor_usb
+    from .client import AgentClient
+    from .config import load_agent_config
+    from .detection import analyze_event
+    from .event_queue import PendingEventQueue
+    from .enforcement import apply_decision
+    from .policy import PolicyCache
+    from .polling import PolicyPoller
+else:
+    from channels.clipboard import monitor_clipboard
+    from channels.usb import monitor_usb
+    from client import AgentClient
+    from config import load_agent_config
+    from detection import analyze_event
+    from event_queue import PendingEventQueue
+    from enforcement import apply_decision
+    from policy import PolicyCache
+    from polling import PolicyPoller
 
 logger=logging.getLogger(__name__)
 _SERVER_METADATA={"file_extension","file_size","source_type","destination_type","sensitive_types",
