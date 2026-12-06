@@ -4,7 +4,7 @@ import time
 import uuid
 from datetime import datetime,timezone
 import pyperclip
-from common.contracts import ChannelEvent
+from agent.contracts import ChannelEvent
 
 logger=logging.getLogger(__name__)
 
