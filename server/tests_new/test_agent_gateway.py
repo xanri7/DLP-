@@ -5,9 +5,9 @@ from server.api_routes import create_app
 from server.real_world_rules import seed
 # Exactly what agent/ produces today: EventReport fields + analyze_event() result
 REPORT={"event_id":"a1","channel":"CLIPBOARD","event_type":"COPY","timestamp":"2026-12-06T10:00:00+00:00","content_type":"TEXT","content_length":42,
-        "sensitive_types":["AWS_ACCESS_KEY"],"matched_pattern_ids":["AWS_ACCESS_KEY_V1"],"detection_count":1},
+        "findings_metadata":{"sensitive_types":["AWS_ACCESS_KEY"],"matched_pattern_ids":["AWS_ACCESS_KEY_V1"],"detection_count":1},
         "decision":"BLOCK","policy_id":"policy-local","policy_version":"local-v1",
-        "matched_rule_id":"local-rule","enforcement_required":True
+        "matched_rule_id":"local-rule","enforcement_required":True}
 class AgentGatewayTests(unittest.TestCase):
  def test_flow(self):
   with tempfile.TemporaryDirectory() as t:
