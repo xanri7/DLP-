@@ -4,7 +4,10 @@ import time
 import uuid
 from datetime import datetime,timezone
 import pyperclip
-from agent.contracts import ChannelEvent
+if __package__ == "agent.channels":
+    from ..contracts import ChannelEvent
+else:
+    from contracts import ChannelEvent
 
 logger=logging.getLogger(__name__)
 
