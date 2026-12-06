@@ -32,7 +32,7 @@ def _worker(source,events,stop,name):
     except Exception:
         logger.exception("%s monitor stopped unexpectedly",name)
 
-def build_event_report(event,findings):
+def build_event_report(event,findings,decision):
     """Create the strict metadata-only request accepted by the Server gateway."""
     metadata={key:value for key,value in event.metadata.items() if key in _SERVER_METADATA}
     metadata.update({"sensitive_types":findings["sensitive_types"],
@@ -42,23 +42,27 @@ def build_event_report(event,findings):
         metadata["source_pattern_id"]=findings["source_pattern_id"]
     return {"event_id":event.event_id,"channel":event.channel,"event_type":event.event_type,
         "timestamp":event.timestamp,"content_type":event.content_type,
-        "content_length":event.content_length,"findings_metadata":metadata}
+        "content_length":event.content_length,"findings_metadata":metadata,
+        "decision":decision.get("decision"),"policy_id":decision.get("policy_id"),
+        "policy_version":decision.get("policy_version"),
+        "matched_rule_id":decision.get("matched_rule_id"),
+        "enforcement_required":bool(decision.get("enforcement_required"))}
 
 def process_event(event,cache,client,config):
     findings=analyze_event(event,cache.bundle)
-    decision=None
-    server_recorded=False
-    if client:
-        try:
-            decision=client.report_event(build_event_report(event,findings))
-            server_recorded=True
-        except Exception:
-            logger.warning("Server decision request failed; using cached policy if available",exc_info=True)
-    if decision is None:
-        decision=cache.evaluate(event,findings)
+    # The Agent always decides locally from the last validated Server policy bundle.
+    # Server responses are telemetry acknowledgements only and never override enforcement.
+    decision=cache.evaluate(event,findings)
     enforcement=apply_decision(event,decision,
         enforce_clipboard_block=config.enforce_clipboard_block,
         enforce_usb_removal=config.enforce_usb_removal)
+    server_recorded=False
+    if client:
+        try:
+            client.report_event(build_event_report(event,findings,decision))
+            server_recorded=True
+        except Exception:
+            logger.warning("Could not report event; local decision and enforcement remain active",exc_info=True)
     if client and server_recorded:
         try:
             client.report_enforcement(event.event_id,enforcement)
