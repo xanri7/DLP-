@@ -45,8 +45,8 @@ tr.sel{background:var(--accent-soft)}
 .notice code{font-family:ui-monospace,Menlo,Consolas,monospace;word-break:break-all;background:var(--panel);padding:8px 10px;border-radius:8px}
 #err{color:var(--crit);min-height:1.5em;margin:0 0 8px}
 .empty{color:var(--dim);padding:28px;text-align:center;background:var(--panel);border:1px dashed var(--line);border-radius:var(--radius)}
-#login,.account{max-width:360px;margin:12vh auto;display:grid;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:28px}
-#login label,.account label{display:grid;gap:6px;color:var(--dim);font-size:13px}.account{margin:0}#login h2,.account h2{margin:0 0 4px}
+#login,#setup,.account{max-width:360px;margin:12vh auto;display:grid;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:28px}
+#login label,#setup label,.account label{display:grid;gap:6px;color:var(--dim);font-size:13px}.account{margin:0}#login h2,#setup h2,.account h2{margin:0 0 4px}
 [hidden]{display:none!important}
 @media(max-width:760px){body{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;align-items:center;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:10px}
   .brand{margin:0 8px 0 4px;white-space:nowrap}aside nav{flex-direction:row}main{padding:18px 16px}}
