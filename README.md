@@ -1,15 +1,26 @@
 # NEON SENTINEL DLP — Phase 1
-Python 3.10+. Standard library only.
 
-Initialize: `python run.py init-db`
-Test: `python -m unittest discover -s tests -v`
+Python 3.10+. The Server core uses the standard library; the Agent requires pyperclip for clipboard access.
 
-The database starts empty. Tests use isolated temporary databases.
-This phase implements database, policies, rules, policy evaluation, event metadata,
-device inventory, incidents, administrator authentication primitives and audit logs.
-It does not implement Flask routes, browser UI, Agent communication, endpoint monitoring,
-or actual enforcement. The policy engine evaluates structured metadata only; raw file
-or clipboard contents are never accepted or stored.
+## Server core
+Initialize the database: `python run.py init-db`
+Run core tests: `python -m unittest discover -s tests -v`
 
-Rule priority is ascending (1 is highest). First matching enabled rule wins.
-If none matches, the policy's default action is returned.
+The Server currently implements database, policies, rules, metadata policy evaluation, device inventory, incidents, administrator authentication primitives, and audit logs. HTTP routes and the browser dashboard are not implemented.
+
+## Endpoint Agent prototype
+See [AGENT.md](AGENT.md) for Windows setup, configuration, capabilities, and limitations.
+
+Run on Windows in the logged-in desktop user's session:
+`python -m agent.main`
+
+Agent tests:
+`python -m unittest tests.test_agent -v`
+
+The Agent monitors clipboard changes and removable-drive file changes, performs local pattern detection, caches policies, and prepares metadata-only event reports. The Agent HTTP client defines the integration contract, but remote policy/event endpoints are not available until Server API routes are implemented.
+
+## Important prototype limitations
+- Clipboard blocking is best-effort post-detection mitigation, not guaranteed prevention.
+- USB polling detects files after they are written; it cannot prevent the write.
+- Reliable endpoint enforcement requires OS-level integration and Windows testing.
+- Raw clipboard/file content is processed locally and is not included in Agent event reports.
