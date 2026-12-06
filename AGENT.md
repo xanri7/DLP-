@@ -1,7 +1,9 @@
 # NEON SENTINEL Endpoint Agent
 
 ## Architecture
-The Server is the source of truth for policies, rules, and sensitive-data patterns. The Agent downloads the Server policy document from `GET /api/v1/agent/policy`, stores a local cache for offline fallback, and scans content locally using the patterns supplied by the Server. It submits metadata only to `POST /api/v1/agent/events`; the Server evaluates the active policies and returns the authoritative decision. The Agent then applies the endpoint response and reports the final status to `PATCH /api/v1/agent/events/{event_id}/enforcement`.
+The Server is the policy authority for policies, rules, and sensitive-data patterns. The Agent downloads a versioned policy document from `GET /api/v1/agent/policy`, validates it, and stores a local cache. The Agent is the enforcement decision-maker: it scans content locally, evaluates the cached rules, and applies `ALLOW`, `BLOCK`, or `ALERT` decisions without asking the Server to decide each event. It sends metadata and its local decision to `POST /api/v1/agent/events`; the Server records that decision and the final enforcement status for auditing. Server responses never override the endpoint decision.
+
+If the Server is unavailable, the Agent continues using its last valid policy cache. It persists metadata-only event reports and enforcement statuses in a local pending queue, then synchronizes them after connectivity returns. If no valid policy has ever been cached, it fails safely with an `ALERT` decision and does not perform destructive enforcement.
 
 ## Current prototype capabilities
 - Clipboard polling with server-defined sensitive-data patterns.
@@ -36,7 +38,7 @@ Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5000/api/v1/auth/setup" -C
 ```
 Open `http://127.0.0.1:5000`, sign in, register a device under Devices, and issue its device token. The token is displayed once. Keep it secret.
 
-**Important:** seeded policies start in `MONITOR` mode. On the Policies page, switch `Real-World Protection` to `ENFORCE` to activate its BLOCK rules. In MONITOR mode the Server records BLOCK decisions but tells the Agent not to apply them.
+**Important:** seeded policies start in `MONITOR` mode. On the Policies page, switch `Real-World Protection` to `ENFORCE` to activate its BLOCK rules. In MONITOR mode the Agent records BLOCK decisions but does not apply them. In ENFORCE mode it applies configured BLOCK actions.
 
 ## Configure and start the Agent
 ```powershell
@@ -57,12 +59,12 @@ For a remote lab server using plain HTTP, explicitly set `DLP_ALLOW_INSECURE_HTT
 - `DLP_ENFORCE_CLIPBOARD_BLOCK`: clear matching clipboard content for enforced BLOCK decisions; default true.
 - `DLP_ENFORCE_USB_REMOVAL`: remove a verified blocked file from a removable drive; default true.
 - `DLP_MAX_FILE_BYTES`: maximum source file size inspected; default 2 MiB.
-- `DLP_STATE_DIR`: local policy cache directory.
+- `DLP_STATE_DIR`: local policy cache and pending-event queue directory. The default is `%USERPROFILE%\\.neon_sentinel`.
 
 ## Enforcement boundaries
 This is a user-mode prototype. Clipboard polling and clearing are post-copy mitigations; they cannot guarantee that another application did not read the clipboard first. USB monitoring detects a file after it has appeared on the removable drive, then deletes it when the Server returns an enforced BLOCK decision. It does not intercept or prevent the underlying write at the filesystem layer. Unsupported or oversized file formats are metadata-only and can only match rules based on metadata such as file extension. Reliable pre-write prevention requires Windows endpoint controls or a signed filesystem minifilter; reliable clipboard interception requires deeper Windows integration.
 
-## Tests
+The detailed end-to-end demo, including the offline enforcement test, is in [DEMO_GUIDE.md](DEMO_GUIDE.md).\n\n## Tests
 ```powershell
 python -m unittest tests.test_agent -v
 python -m unittest discover -s server/tests_new -v
