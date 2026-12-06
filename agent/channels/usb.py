@@ -2,6 +2,7 @@
 import ctypes
 import os
 import string
+import time
 import uuid
 import zipfile
 from datetime import datetime,timezone
@@ -47,6 +48,7 @@ def _read_content(path,max_bytes):
 
 def monitor_usb(stop_event,interval=2.0,max_file_bytes=2*1024*1024):
     seen={}
+    agent_started_ns=time.time_ns()
     while not stop_event.is_set():
         for drive in removable_drives():
             for root,dirs,names in os.walk(drive):
@@ -58,7 +60,11 @@ def monitor_usb(stop_event,interval=2.0,max_file_bytes=2*1024*1024):
                         signature=(stat.st_size,stat.st_mtime_ns)
                         key=str(path).lower()
                         if seen.get(key)==signature: continue
+                        is_first_observation=key not in seen
                         seen[key]=signature
+                        # Do not retroactively delete files that were already on the USB before Agent startup.
+                        if is_first_observation and getattr(stat,"st_ctime_ns",0)<agent_started_ns:
+                            continue
                         content=_read_content(path,max_file_bytes)
                         yield ChannelEvent(
                             event_id=str(uuid.uuid4()),channel="USB",event_type="FILE_WRITE",

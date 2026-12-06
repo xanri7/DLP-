@@ -42,7 +42,7 @@ class AgentClient:
         return self._data(response)
 
     def fetch_policy(self,etag=None):
-        headers={"If-None-Match":etag} if etag else None
+        headers={"If-None-Match":'"'+etag.strip('"')+'"'} if etag else None
         response,response_headers=self._request("GET","/api/v1/agent/policy",extra_headers=headers)
         if response is None:
             return None

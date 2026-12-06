@@ -13,6 +13,8 @@ class AgentGatewayTests(unittest.TestCase):
    c.post("/api/v1/auth/setup",json={"username":"admin","password":"Strong-password-2026"})
    self.assertEqual(c.post("/api/v1/devices/pc1/token",json={}).status_code,401)  # admin only
    c.post("/api/v1/auth/login",json={"username":"admin","password":"Strong-password-2026"})
+   real=next(x for x in c.get("/api/v1/policies").get_json()["data"] if x["name"]=="Real-World Protection")
+   c.patch("/api/v1/policies/"+real["policy_id"],json={"mode":"ENFORCE"})
    self.assertEqual(c.post("/api/v1/devices/pc1/token",json={}).status_code,404)
    c.post("/api/v1/devices",json={"device_id":"pc1","hostname":"lab-pc","platform":"Windows"})
    tok=c.post("/api/v1/devices/pc1/token",json={}).get_json()["data"]["token"]
