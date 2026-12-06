@@ -1,7 +1,6 @@
 """NEON SENTINEL launcher.
 
 Run the Server with:  python run.py
-Run the Agent with:   python run.py agent
 Initialize only:      python run.py init-db
 """
 import argparse
@@ -45,7 +44,7 @@ def initialize_database_only():
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Start the NEON SENTINEL Server or endpoint Agent."
+        description="Start the NEON SENTINEL Server."
     )
     parser.add_argument(
         "command",
