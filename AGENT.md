@@ -10,7 +10,7 @@ If the Server is unavailable, the Agent continues using its last valid policy ca
 - Windows removable-drive polling for new/modified files.
 - Local inspection of common text files and OpenXML Word/Excel/PowerPoint documents.
 - Server-managed policy refresh and offline cache.
-- Server-side decision evaluation and incident creation.
+- Server-side auditing and incident creation from Agent-reported decisions.
 - Best-effort clipboard clearing and removal of blocked files from removable drives.
 - Metadata-only event reporting; raw clipboard/file content and local file paths are never sent to the Server.
 
@@ -62,7 +62,7 @@ For a remote lab server using plain HTTP, explicitly set `DLP_ALLOW_INSECURE_HTT
 - `DLP_STATE_DIR`: local policy cache and pending-event queue directory. The default is `%USERPROFILE%\\.neon_sentinel`.
 
 ## Enforcement boundaries
-This is a user-mode prototype. Clipboard polling and clearing are post-copy mitigations; they cannot guarantee that another application did not read the clipboard first. USB monitoring detects a file after it has appeared on the removable drive, then deletes it when the Server returns an enforced BLOCK decision. It does not intercept or prevent the underlying write at the filesystem layer. Unsupported or oversized file formats are metadata-only and can only match rules based on metadata such as file extension. Reliable pre-write prevention requires Windows endpoint controls or a signed filesystem minifilter; reliable clipboard interception requires deeper Windows integration.
+This is a user-mode prototype. Clipboard polling and clearing are post-copy mitigations; they cannot guarantee that another application did not read the clipboard first. USB monitoring detects a file after it has appeared on the removable drive, then deletes it when the Agent's cached policy produces an enforced BLOCK decision. It does not intercept or prevent the underlying write at the filesystem layer. Unsupported or oversized file formats are metadata-only and can only match rules based on metadata such as file extension. Reliable pre-write prevention requires Windows endpoint controls or a signed filesystem minifilter; reliable clipboard interception requires deeper Windows integration.
 
 The detailed end-to-end demo, including the offline enforcement test, is in [DEMO_GUIDE.md](DEMO_GUIDE.md).\n\n## Tests
 ```powershell
