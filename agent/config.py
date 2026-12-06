@@ -82,6 +82,11 @@ def load_agent_config():
         ).strip().lower()
         values["allow_insecure_http"] = answer in {"y", "yes"}
 
+    print("DEBUG server_url:", repr(values["server_url"]))
+    print("DEBUG allow_insecure_http:", repr(values["allow_insecure_http"]))
+    print("DEBUG env override:", repr(os.getenv("DLP_ALLOW_INSECURE_HTTP")))
+    print("DEBUG config_path:", str(config_path))
+
     config = AgentConfig(
         server_url=values["server_url"],
         device_id=values["device_id"],
