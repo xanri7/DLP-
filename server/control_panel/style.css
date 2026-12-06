@@ -51,3 +51,5 @@ tr.sel{background:var(--accent-soft)}
 @media(max-width:760px){body{grid-template-columns:1fr}aside{position:static;height:auto;flex-direction:row;align-items:center;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:10px}
   .brand{margin:0 8px 0 4px;white-space:nowrap}aside nav{flex-direction:row}main{padding:18px 16px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+.live-status{font-size:12px;color:var(--dim);text-align:right;margin:0 0 10px}
