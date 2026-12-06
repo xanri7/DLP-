@@ -6,7 +6,8 @@ from server.users.authentication import authenticate,_hash
 def change_password(admin_id,username,current,new,db_path=None):
     if not authenticate(username,current,db_path): raise PermissionError("Current password is wrong")
     if current==new: raise ValueError("New password must be different")
-    salt=os.urandom(16); digest=_hash(new,salt)  # _hash enforces the 12-character minimum
+    if not isinstance(new,str) or len(new)<12: raise ValueError("New password must be at least 12 characters")
+    salt=os.urandom(16); digest=_hash(new,salt)
     with db(db_path,True) as c: c.execute("UPDATE administrators SET password_hash=?,password_salt=? WHERE admin_id=?",(digest,salt.hex(),admin_id))
 def attach_password_change(app,db_path=None):
     @app.post("/api/v1/auth/password")
