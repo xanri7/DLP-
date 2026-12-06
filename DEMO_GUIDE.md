@@ -34,12 +34,7 @@ This single command initializes/migrates the database, seeds the default sensiti
 
 Open http://127.0.0.1:5000 in your browser.
 
-On first setup, create the administrator account once. In a second PowerShell window, run:
-
-```powershell
-$body = @{ username = "admin"; password = "REPLACE_WITH_A_LONG_UNIQUE_PASSWORD" } | ConvertTo-Json
-Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5000/api/v1/auth/setup" -ContentType "application/json" -Body $body
-```
+On first setup, the browser displays a **Create Administrator** page. Choose a username and a password of at least 12 characters, confirm the password, and create the account. The setup page is available only until the first administrator is created.
 
 Sign in to the dashboard.
 
