@@ -14,8 +14,9 @@ def attach_login_limit(app,db_path=None,max_fails=5,window=900,clock=time.time):
             c.execute(DDL); c.execute("DELETE FROM login_failures WHERE at<=?",(now-window,))
             hits=[r[0] for r in c.execute("SELECT at FROM login_failures WHERE k=? ORDER BY at",(k,))]
         if len(hits)>=max_fails:
-            wait=int(window-(now-hits[0]))+1
-            r=jsonify(error={"code":"too_many_attempts","message":f"Too many failed logins. Try again in {wait//60+1} minutes."})
+            wait=max(1,int(window-(now-hits[0])))
+            minutes=max(1,(wait+59)//60)
+            r=jsonify(error={"code":"too_many_attempts","message":f"Too many failed logins. Try again in {minutes} minutes."})
             r.status_code=429; r.headers["Retry-After"]=str(wait); return r
     @app.after_request
     def count(resp):
