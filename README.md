@@ -16,7 +16,12 @@ python run.py init-db
 python -m server.real_world_rules
 python -m server.api_routes
 ```
-The Server starts on `127.0.0.1:5000`. Log in to the admin control panel, register a device, and issue its bearer token.
+The Server starts on `127.0.0.1:5000`. Create the first admin once with:
+```powershell
+$body = @{ username = "admin"; password = "REPLACE_WITH_A_LONG_UNIQUE_PASSWORD" } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5000/api/v1/auth/setup" -ContentType "application/json" -Body $body
+```
+Open `http://127.0.0.1:5000`, log in, register a device, and issue its bearer token. On the Policies page, switch `Real-World Protection` from `MONITOR` to `ENFORCE` if you want its BLOCK rules to trigger endpoint mitigation. MONITOR records decisions without enforcing them.
 
 Configure the Windows Agent in a second terminal:
 ```powershell
