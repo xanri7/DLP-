@@ -11,6 +11,7 @@ import os
 def start_server():
     from server.database.connection import initialize_database
     from server.real_world_rules import seed as seed_protection_rules
+    from server.users.authentication import ensure_default_admin
     from server.api_routes import create_app
 
     db_path = os.environ.get("NEON_DB_PATH") or None
@@ -18,6 +19,10 @@ def start_server():
     print("[*] Initializing database...")
     initialize_database(db_path)
 
+    created=ensure_default_admin(db_path)
+    if created:
+        print("[!] Default demo administrator created: username=xan password=1111")
+        print("[!] Change this password immediately after your first login.")
     print("[*] Loading default and Real-World Protection rules...")
     seed_protection_rules(db_path)
 
