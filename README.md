@@ -3,8 +3,10 @@
 A Python DLP prototype with a central policy-management Server and Windows endpoint Agent.
 
 ## Architecture
-- **Server:** owns administrators, devices, sensitive-data types, policies, rules, incidents, and audit records. It evaluates incoming Agent event metadata and returns the authoritative decision.
-- **Agent:** monitors clipboard and removable-drive activity, scans content locally using Server-defined patterns, applies endpoint mitigations for enforced BLOCK decisions, and sends metadata only. Raw content remains on the endpoint.
+- **Server:** is the policy authority. It owns administrators, devices, sensitive-data types, policies, rules, incidents, and audit records, and distributes versioned policy bundles to Agents.
+- **Agent:** is the enforcement decision-maker. It monitors clipboard and removable-drive activity, scans content locally using Server-defined patterns, evaluates its last valid policy cache, and applies endpoint actions locally.
+- **Offline behavior:** if the Server becomes unavailable, the Agent continues enforcing from its cached policy and durably queues metadata-only event reports. Queued reports and enforcement statuses synchronize after reconnection. Raw content remains on the endpoint.
+- **Audit flow:** the Server records the Agent's local decision and final enforcement status; it does not override endpoint enforcement decisions.
 
 ## Setup
 Python 3.10+:
@@ -39,4 +41,4 @@ python -m unittest discover -s tests -v
 python -m unittest discover -s server/tests_new -v
 ```
 
-See [AGENT.md](AGENT.md) for Agent configuration, endpoint behavior, and enforcement limitations.
+See [DEMO_GUIDE.md](DEMO_GUIDE.md) for the detailed end-to-end demo, including clipboard/USB tests and offline enforcement. See [AGENT.md](AGENT.md) for Agent configuration, endpoint behavior, and enforcement limitations.
