@@ -29,7 +29,14 @@ python -m server.api_routes
 ```
 The API listens on `127.0.0.1:5000` by default. For an isolated lab network, set `NEON_HOST=0.0.0.0` and `NEON_PORT=5000`; use a firewall and do not expose the development HTTP server to the public Internet.
 
-Log in to the admin control panel, register a device under Devices, and issue a device token. The token is displayed once. Keep it secret.
+On first setup, create the initial administrator once:
+```powershell
+$body = @{ username = "admin"; password = "REPLACE_WITH_A_LONG_UNIQUE_PASSWORD" } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri "http://127.0.0.1:5000/api/v1/auth/setup" -ContentType "application/json" -Body $body
+```
+Open `http://127.0.0.1:5000`, sign in, register a device under Devices, and issue its device token. The token is displayed once. Keep it secret.
+
+**Important:** seeded policies start in `MONITOR` mode. On the Policies page, switch `Real-World Protection` to `ENFORCE` to activate its BLOCK rules. In MONITOR mode the Server records BLOCK decisions but tells the Agent not to apply them.
 
 ## Configure and start the Agent
 ```powershell
