@@ -9,7 +9,8 @@ def attach_audit(app,db_path=None):
     @app.after_request
     def audit(resp):
         failed_login=request.path.endswith("/auth/login") and resp.status_code==401
-        if request.method in ("POST","PATCH","DELETE") and (resp.status_code<400 or failed_login):
+        agent=request.path.startswith("/api/v1/agent/")  # device traffic is already in events, not admin actions
+        if request.method in ("POST","PATCH","DELETE") and not agent and (resp.status_code<400 or failed_login):
             parts=request.path.split("/")  # /api/v1/<resource>/<id>/...
             data=(resp.get_json(silent=True) or {}).get("data") if resp.is_json else None
             tid=parts[4] if len(parts)>4 else next((v for k,v in (data or {}).items() if k.endswith("_id")),None) if isinstance(data,dict) else None

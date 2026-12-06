@@ -7,6 +7,7 @@ from server.safe_regex import check_regex
 class SafeRegexTests(unittest.TestCase):
  def test_check(self):
   for bad in [r"(a+)+$",r"(\w*)*",r"(a|aa)+",r"(x+){2,}",r"(a)\1","a"*201,r"([a-z"]: self.assertIsNotNone(check_regex(bad),bad)
+  self.assertIn("too slow",check_regex(r"\d+\d+\d+\d+x"))  # no nested group, so only the timed run catches it
   for good in [None,"",r"^SRC_\d+$",r"(jpg|png)",r"(ab)+",*[rx for _,_,rx in TYPES]]: self.assertIsNone(check_regex(good),good)
  def test_api_rejects_unsafe_rule(self):
   with tempfile.TemporaryDirectory() as t:

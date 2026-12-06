@@ -15,6 +15,8 @@ from server.dashboard import attach_dashboard
 from server.password_change import attach_password_change
 from server.login_limit import attach_login_limit
 from server.secret_key import load_secret_key
+from server.search_filters import attach_search
+from server.agent_gateway import attach_agent_gateway
 def create_app(db_path=None,secret=None):
     app=Flask(__name__); app.config.update(SECRET_KEY=secret or load_secret_key(db_path),
         SESSION_COOKIE_HTTPONLY=True,SESSION_COOKIE_SAMESITE="Strict")
@@ -101,8 +103,9 @@ def create_app(db_path=None,secret=None):
     @app.post("/api/v1/devices")
     @admin
     def new_device(): return ok({"device_id":add_device(db_path=db_path,**body())},201)
-    attach_audit(app,db_path); attach_regex_guard(app); attach_auto_incidents(app,db_path); attach_dashboard(app); attach_password_change(app,db_path); attach_login_limit(app)
+    attach_audit(app,db_path); attach_regex_guard(app); attach_auto_incidents(app,db_path); attach_dashboard(app); attach_password_change(app,db_path); attach_login_limit(app,db_path); attach_search(app,db_path); attach_agent_gateway(app,db_path)
     return app
 if __name__=="__main__":
     from server.database.connection import initialize_database
-    initialize_database(); create_app().run(host="127.0.0.1",port=5000)
+    import os  # NEON_HOST=0.0.0.0 lets Agents on other lab machines connect (plain HTTP: test network only)
+    initialize_database(); create_app().run(host=os.environ.get("NEON_HOST","127.0.0.1"),port=int(os.environ.get("NEON_PORT","5000")))

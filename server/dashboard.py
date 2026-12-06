@@ -1,11 +1,14 @@
-"""Phase 7: serve the single-page admin dashboard (server/dashboard_ui/index.html) at /."""
+"""Phase 7/14: serve the admin control panel (server/control_panel: index.html, app.js, style.css) at /."""
 from pathlib import Path
-from flask import send_file
-PAGE=Path(__file__).parent/"dashboard_ui"/"index.html"
+from flask import abort,send_from_directory
+DIR=Path(__file__).parent/"control_panel"
+CSP="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 def attach_dashboard(app):
-    @app.get("/")
-    def dashboard():
-        r=send_file(PAGE,max_age=0)
-        r.headers.update({"Content-Security-Policy":"default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; frame-ancestors 'none'",
-                          "X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"})
+    def send(name):
+        r=send_from_directory(DIR,name,max_age=0)
+        r.headers.update({"Content-Security-Policy":CSP,"X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"})
         return r
+    @app.get("/")
+    def dashboard(): return send("index.html")
+    @app.get("/assets/<name>")
+    def assets(name): return send(name) if name in ("app.js","style.css") else abort(404)

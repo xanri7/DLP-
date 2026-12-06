@@ -1,16 +1,18 @@
-"""Phase 9: lock login for an (IP, username) pair after too many failed attempts."""
-import threading,time
+"""Phase 9: lock login for an (IP, username) pair after too many failed attempts. Kept in the DB so a restart keeps the lock."""
+import time
 from flask import jsonify,request
-# shortcut: counters live in memory, so they reset on restart and are per process; move to the DB if the server runs multiple workers
-def attach_login_limit(app,max_fails=5,window=900,clock=time.monotonic):
-    fails,lock={},threading.Lock()
-    key=lambda: (request.remote_addr,str((request.get_json(silent=True) or {}).get("username","")).strip().casefold())
+from server.database.connection import db
+DDL="CREATE TABLE IF NOT EXISTS login_failures(k TEXT NOT NULL, at REAL NOT NULL)"  # created on first login, not at import
+def attach_login_limit(app,db_path=None,max_fails=5,window=900,clock=time.time):
+    key=lambda: f"{request.remote_addr}|{str((request.get_json(silent=True) or {}).get('username','')).strip().casefold()}"
     is_login=lambda: request.method=="POST" and request.path.endswith("/auth/login")
     @app.before_request
     def check():
         if not is_login(): return
         k,now=key(),clock()
-        with lock: hits=fails[k]=[t for t in fails.get(k,[]) if now-t<window]
+        with db(db_path,True) as c:
+            c.execute(DDL); c.execute("DELETE FROM login_failures WHERE at<=?",(now-window,))
+            hits=[r[0] for r in c.execute("SELECT at FROM login_failures WHERE k=? ORDER BY at",(k,))]
         if len(hits)>=max_fails:
             wait=int(window-(now-hits[0]))+1
             r=jsonify(error={"code":"too_many_attempts","message":f"Too many failed logins. Try again in {wait//60+1} minutes."})
@@ -18,7 +20,8 @@ def attach_login_limit(app,max_fails=5,window=900,clock=time.monotonic):
     @app.after_request
     def count(resp):
         if is_login() and resp.status_code in (200,401):
-            with lock:
-                if resp.status_code==401: fails.setdefault(key(),[]).append(clock())
-                else: fails.pop(key(),None)
+            with db(db_path,True) as c:
+                c.execute(DDL)
+                if resp.status_code==401: c.execute("INSERT INTO login_failures VALUES(?,?)",(key(),clock()))
+                else: c.execute("DELETE FROM login_failures WHERE k=?",(key(),))
         return resp

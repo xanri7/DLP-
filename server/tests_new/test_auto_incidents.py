@@ -2,7 +2,8 @@ import tempfile,unittest
 from pathlib import Path
 from server.database.connection import initialize_database
 from server.api_routes import create_app
-from server.auto_incidents import severity_for
+from unittest import mock
+from server.auto_incidents import severity_for,record_with_incident
 ev=lambda eid,d=None,types=(): {"event_id":eid,"channel":"CLIPBOARD","event_type":"COPY","event_timestamp":"2026-12-02T00:00:00Z","decision":d,"findings_metadata":{"sensitive_types":list(types)}}
 class AutoIncidentTests(unittest.TestCase):
  def test_severity(self):
@@ -21,4 +22,12 @@ class AutoIncidentTests(unittest.TestCase):
    self.assertEqual(c.post("/api/v1/events",json={**ev("e3"),"findings_metadata":{"raw":"x"}}).status_code,400)
    inc=c.get("/api/v1/incidents").get_json()["data"]
    self.assertEqual([(i["event_id"],i["severity"]) for i in inc],[("e2","CRITICAL")])
+ def test_resend_heals_missing_incident(self):
+  with tempfile.TemporaryDirectory() as t:
+   p=str(Path(t)/"t.db"); initialize_database(p)
+   with mock.patch("server.auto_incidents.create_incident",side_effect=RuntimeError("crash")):
+    with self.assertRaises(RuntimeError): record_with_incident(ev("e1","BLOCK"),p)  # event saved, incident lost
+   self.assertIsNotNone(record_with_incident(ev("e1","BLOCK"),p))  # resend heals
+   self.assertIsNone(record_with_incident(ev("e1","BLOCK"),p))  # no second incident
+   self.assertIsNone(record_with_incident(ev("e2","ALLOW"),p)); self.assertIsNone(record_with_incident(ev("e2","BLOCK"),p))  # resend can't change a stored event
 if __name__=="__main__": unittest.main()

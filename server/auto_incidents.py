@@ -1,5 +1,7 @@
 """Phase 6: record an event and open an incident automatically when it is risky."""
+import json
 from flask import jsonify,request,session
+from server.database.connection import db
 from server.events.event_manager import record_event
 from server.events.incident_manager import create_incident
 def severity_for(event):
@@ -9,10 +11,15 @@ def severity_for(event):
     level=(2 if d=="BLOCK" else 1 if d=="ALERT" else 0)+("CREDIT_CARD" in types)
     return ("LOW","MEDIUM","HIGH","CRITICAL")[level]
 def record_with_incident(event,db_path=None):
-    """Return the new incident_id, or None if the event was a duplicate or not risky."""
-    if not record_event(event,db_path): return None
+    """Return the new incident_id, or None if not risky or it already has one. A resent event whose incident failed gets it now."""
+    if not record_event(event,db_path):  # duplicate: judge the stored copy, so a resend can heal but never change it
+        with db(db_path) as c: r=c.execute("SELECT * FROM events WHERE event_id=?",(event["event_id"],)).fetchone()
+        event={**dict(r),"findings_metadata":json.loads(r["findings_metadata"])}
     sev=severity_for(event)
     if not sev: return None
+    # shortcut: two resends at the same instant could both pass this check; fine for one agent per event
+    with db(db_path) as c:
+        if c.execute("SELECT 1 FROM incidents WHERE event_id=?",(event["event_id"],)).fetchone(): return None
     types=", ".join((event.get("findings_metadata") or {}).get("sensitive_types") or []) or "none"
     return create_incident(f"{event.get('decision') or 'DETECTED'} on {event['channel']}",sev,
         f"Auto-created. Sensitive types: {types}.",event["event_id"],db_path)
