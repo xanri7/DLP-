@@ -7,7 +7,7 @@ from queue import Empty
 from agent.channels.clipboard import monitor_clipboard
 from agent.channels.usb import monitor_usb
 from agent.client import AgentClient
-from agent.config import AgentConfig
+from agent.config import load_agent_config
 from agent.detection import analyze_event
 from agent.event_queue import PendingEventQueue
 from agent.enforcement import apply_decision
@@ -76,7 +76,7 @@ def process_event(event,cache,client,config,pending_queue=None):
 
 def main():
     configure_logging()
-    config=AgentConfig().validate()
+    config=load_agent_config()
     logger.info("NEON SENTINEL Agent starting")
     stop=threading.Event()
     events=queue.Queue(maxsize=1000)
