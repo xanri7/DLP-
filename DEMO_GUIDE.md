@@ -32,11 +32,12 @@ py run.py
 
 This single command initializes/migrates the database, seeds the default sensitive-data types and **Real-World Protection** policy/rules if they do not already exist, and starts the API/dashboard. You no longer need to run separate database initialization, rule seeding, or API startup commands.
 
-Open http://127.0.0.1:5000 in your browser.
+Open http://127.0.0.1:5000 in your browser and sign in with the automatically created demo administrator:
 
-On first setup, the browser displays a **Create Administrator** page. Choose a username and a password of at least 12 characters, confirm the password, and create the account. The setup page is available only until the first administrator is created.
+- Username: `xan`
+- Password: `1111`
 
-Sign in to the dashboard.
+Change this password immediately from **Account**. This weak default is for the isolated project demo only. Do not expose the Server to an untrusted network while it is active.
 
 ## 3. Register the Agent device
 
@@ -50,18 +51,24 @@ Sign in to the dashboard.
 
 Important: `MONITOR` records a BLOCK decision but does not apply endpoint blocking. The demo must use `ENFORCE` to demonstrate blocking.
 
-## 4. Configure and start the Agent
+## 4. Configure and start the Agent on the endpoint machine
 
-Open PowerShell window 2 in the repository folder. Set the values using the device ID and token created above:
+Copy only the repository's `agent/` folder to the separate Windows endpoint. The endpoint does not need root `run.py`, the Server source code, Flask, or the Server database.
+
+From the directory containing the copied `agent` folder, install the Agent-only dependency and start it:
 
 ```powershell
-$env:DLP_SERVER_URL = "http://127.0.0.1:5000"
-$env:DLP_DEVICE_ID = "demo-pc"
-$env:DLP_API_TOKEN = "PASTE_THE_DEVICE_TOKEN_HERE"
-py run.py agent
+py -m pip install -r agent\requirements.txt
+py -m agent
 ```
 
-The Agent launcher starts the existing `agent/main.py` runtime, including policy polling, clipboard/USB monitoring, local enforcement, and the durable event queue. The direct command `py -m agent.main` is also supported.
+On first launch, enter the Server machine's LAN URL (for example, `http://192.168.1.10:5000`), the Device ID, and the device token issued in the Server dashboard. Do not enter `127.0.0.1`: that would point to the endpoint itself. The Agent saves its settings under `%USERPROFILE%\.neon_sentinel\agent_config.json`.
+
+For an isolated lab LAN, confirm the HTTP warning when prompted. Use HTTPS outside the isolated lab. Later launches require only:
+
+```powershell
+py -m agent
+```
 
 Watch the Agent log. It should start, contact the Server, and download the current policy bundle. The cache is stored under:
 
@@ -69,7 +76,7 @@ Watch the Agent log. It should start, contact the Server, and download the curre
 %USERPROFILE%\.neon_sentinel\policy.json
 ```
 
-The pending metadata event queue is stored at:
+The pending metadata event queue is stored under:
 
 ```text
 %USERPROFILE%\.neon_sentinel\pending_events.json
