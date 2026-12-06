@@ -6,7 +6,7 @@ from unittest.mock import patch
 from agent.policy import PolicyCache,validate_bundle
 from agent.detection import analyze_event
 from agent.enforcement import apply_decision
-from agent.main import build_event_report
+from agent.main import build_event_report, process_event
 from common.contracts import ChannelEvent
 
 DOC={"version":"abc123","sensitive_types":[{"code":"AWS_ACCESS_KEY","name":"AWS key","pattern":r"\bAKIA[0-9A-Z]{16}\b"}],
@@ -56,12 +56,34 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(result,"APPLIED")
             self.assertFalse(path.exists())
 
+
+    def test_agent_decision_is_authoritative_even_if_server_disagrees(self):
+        class ConflictingServer:
+            def report_event(self, report):
+                self.report=report
+                return {"decision":"ALLOW","enforcement_required":False}
+            def report_enforcement(self,event_id,status):
+                self.status=status
+        with tempfile.TemporaryDirectory() as tmp:
+            cache=PolicyCache(Path(tmp)/"policy.json"); cache.update(DOC)
+            event=self.make_event()
+            client=ConflictingServer()
+            config=SimpleNamespace(enforce_clipboard_block=False,enforce_usb_removal=True)
+            with patch("agent.main.apply_decision",return_value="APPLIED") as apply:
+                result=process_event(event,cache,client,config)
+            self.assertEqual(result["decision"]["decision"],"BLOCK")
+            self.assertEqual(client.report["decision"],"BLOCK")
+            self.assertEqual(client.status,"APPLIED")
+            apply.assert_called_once()
+
     def test_report_never_contains_raw_content_or_local_path(self):
         event=self.make_event("USB","secret",{"source_path":"E:\\secret.txt",
             "file_extension":"txt","file_size":6})
         report=build_event_report(event,{"sensitive_types":["PRIVATE_KEY"],
             "matched_pattern_ids":["PRIVATE_KEY_SERVER_PATTERN"],"detection_count":1,
-            "source_pattern_id":"PRIVATE_KEY_SERVER_PATTERN"})
+            "source_pattern_id":"PRIVATE_KEY_SERVER_PATTERN"},
+            {"decision":"BLOCK","policy_id":"p1","policy_version":"v1",
+             "matched_rule_id":"r1","enforcement_required":True})
         self.assertNotIn("content",report)
         self.assertNotIn("source_path",str(report))
         self.assertNotIn("secret",str(report))
