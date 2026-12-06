@@ -62,6 +62,17 @@ class PendingEventQueue:
                 item=items[0]
             try:
                 event_id=item["report"]["event_id"]
+                # Older queued reports may contain an integer policy version from
+                # the database. The Server contract accepts only string or null.
+                version=item["report"].get("policy_version")
+                if version is not None and not isinstance(version,str):
+                    item["report"]["policy_version"]=str(version)
+                    with self._lock:
+                        items=self._read()
+                        for queued in items:
+                            if queued.get("report",{}).get("event_id")==event_id:
+                                queued["report"]["policy_version"]=str(version)
+                        self._write(items)
                 client.report_event(item["report"])
                 client.report_enforcement(event_id,item["enforcement_status"])
             except Exception:
