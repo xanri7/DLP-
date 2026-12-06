@@ -8,7 +8,7 @@ import zipfile
 from datetime import datetime,timezone
 from pathlib import Path
 from xml.etree import ElementTree
-from common.contracts import ChannelEvent
+from agent.contracts import ChannelEvent
 
 TEXT_EXTENSIONS={".txt",".csv",".log",".json",".xml",".html",".htm",".md",".ini",".yaml",".yml",".sql",".py",".js",".ps1",".bat"}
 OPENXML_EXTENSIONS={".docx",".xlsx",".pptx"}
