@@ -112,10 +112,24 @@ async function show(name){current=name;err();for(const b of $("#nav").children)b
   $("#view").replaceChildren(el("p",{className:"empty",textContent:"Loading…"}));
   try{$("#view").replaceChildren(...[await views[name]()].flat())}catch(e){$("#view").replaceChildren();err(e.message)}}
 const act=async f=>{try{await f();await show(current)}catch(e){err(e.message)}};
-function showLogin(){document.body.classList.add("out");$("#login").hidden=false;$("#side").hidden=true;$("#view").replaceChildren()}
+function showLogin(){document.body.classList.add("out");$("#login").hidden=false;$("#setup").hidden=true;$("#side").hidden=true;$("#view").replaceChildren()}
+function showSetup(){document.body.classList.add("out");$("#setup").hidden=false;$("#login").hidden=true;$("#side").hidden=true;$("#view").replaceChildren()}
+async function bootstrap(){
+  try{
+    const status=await api("/auth/setup-status");
+    if(status.setup_required)showSetup();
+    else {showLogin();}
+  }catch(e){showLogin();err(e.message)}
+}
 function showApp(){document.body.classList.remove("out");$("#login").hidden=true;$("#side").hidden=false;show(current)}
 $("#nav").append(...Object.keys(views).map(n=>btn(n,()=>show(n),"")));
+$("#setup").onsubmit=async e=>{
+  e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
+  if(d.password!==d.confirm)return err("The passwords do not match.");
+  delete d.confirm;
+  try{await api("/auth/setup","POST",d);e.target.reset();showLogin();$("#login [name=username]").value=d.username;err("Administrator created. Please sign in.")}catch(x){err(x.message)}
+};
 $("#login").onsubmit=async e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));
   try{await api("/auth/login","POST",d);e.target.reset();err();showApp()}catch(x){err(x.message)}};
 $("#logout").onclick=async()=>{await api("/auth/logout","POST",{}).catch(()=>{});showLogin()};
-api("/policies").then(showApp,()=>{});
+bootstrap();
