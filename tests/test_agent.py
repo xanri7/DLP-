@@ -7,6 +7,7 @@ from agent.policy import PolicyCache,validate_bundle
 from agent.detection import analyze_event
 from agent.enforcement import apply_decision
 from agent.main import build_event_report, process_event
+from agent.event_queue import PendingEventQueue
 from common.contracts import ChannelEvent
 
 DOC={"version":"abc123","sensitive_types":[{"code":"AWS_ACCESS_KEY","name":"AWS key","pattern":r"\bAKIA[0-9A-Z]{16}\b"}],
@@ -75,6 +76,28 @@ class AgentTests(unittest.TestCase):
             self.assertEqual(client.report["decision"],"BLOCK")
             self.assertEqual(client.status,"APPLIED")
             apply.assert_called_once()
+
+
+    def test_pending_event_queue_survives_disconnect_and_flushes_on_reconnect(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/"pending.json"
+            queue=PendingEventQueue(path)
+            report={"event_id":"offline-1","findings_metadata":{"sensitive_types":["AWS_ACCESS_KEY"]}}
+            queue.add(report,"APPLIED")
+            self.assertEqual(len(queue),1)
+            class Offline:
+                def report_event(self,report): raise RuntimeError("offline")
+                def report_enforcement(self,event_id,status): raise AssertionError("must not be called")
+            self.assertEqual(queue.flush(Offline()),0)
+            self.assertEqual(len(PendingEventQueue(path)),1)
+            class Online:
+                def __init__(self): self.sent=[]
+                def report_event(self,report): self.sent.append(("event",report["event_id"]))
+                def report_enforcement(self,event_id,status): self.sent.append(("status",event_id,status))
+            client=Online()
+            self.assertEqual(queue.flush(client),1)
+            self.assertEqual(client.sent,[("event","offline-1"),("status","offline-1","APPLIED")])
+            self.assertEqual(len(queue),0)
 
     def test_report_never_contains_raw_content_or_local_path(self):
         event=self.make_event("USB","secret",{"source_path":"E:\\secret.txt",
