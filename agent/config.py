@@ -69,8 +69,9 @@ def load_agent_config():
         if not values["device_id"]:
             values["device_id"] = input("Device ID (from Server dashboard): ").strip()
         if not values["api_token"]:
-            import getpass
-            values["api_token"] = getpass.getpass("Device API token (from Server dashboard): ").strip()
+            # Use standard input so IDE Run consoles can reliably read the token.
+            # Note: input() displays the token while it is being typed.
+            values["api_token"] = input("Device API token (from Server dashboard; visible while typing): ").strip()
         if values["server_url"].startswith("http://") and not (
             values["server_url"].startswith("http://127.0.0.1") or values["server_url"].startswith("http://localhost")
         ):
