@@ -4,6 +4,12 @@
 <body class="out">
 <aside id="side" hidden><div class="brand"><i aria-hidden="true"></i>Neon Sentinel</div><nav id="nav" aria-label="Sections"></nav><button id="logout">Logout</button></aside>
 <main><p id="err" role="alert"></p>
+<form id="setup" hidden><h2>Create administrator</h2>
+<p class="sub">First-time setup. This account controls the DLP dashboard.</p>
+<label>Username<input name="username" autocomplete="username" minlength="1" maxlength="80" required></label>
+<label>Password<input name="password" type="password" autocomplete="new-password" minlength="12" required></label>
+<label>Confirm password<input name="confirm" type="password" autocomplete="new-password" minlength="12" required></label>
+<button>Create account</button></form>
 <form id="login" hidden><h2>Sign in</h2><label>Username<input name="username" autocomplete="username" required></label>
 <label>Password<input name="password" type="password" autocomplete="current-password" required></label><button>Login</button></form>
 <div id="view"></div></main>
