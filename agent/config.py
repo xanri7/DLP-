@@ -72,11 +72,15 @@ def load_agent_config():
             # Use standard input so IDE Run consoles can reliably read the token.
             # Note: input() displays the token while it is being typed.
             values["api_token"] = input("Device API token (from Server dashboard; visible while typing): ").strip()
-        if values["server_url"].startswith("http://") and not (
-            values["server_url"].startswith("http://127.0.0.1") or values["server_url"].startswith("http://localhost")
-        ):
-            answer = input("This uses unencrypted HTTP. Is this an isolated trusted lab LAN? [y/N]: ").strip().lower()
-            values["allow_insecure_http"] = answer in {"y", "yes"}
+    # Ask for HTTP consent even when the other settings were loaded from disk.
+    # Otherwise a previously saved configuration with allow_insecure_http=False
+    # skips setup and fails validation without giving the user a chance to approve.
+    is_local_http = values["server_url"].startswith(("http://127.0.0.1", "http://localhost"))
+    if values["server_url"].startswith("http://") and not is_local_http and not values["allow_insecure_http"]:
+        answer = input(
+            "This uses HTTP. Is this a trusted isolated lab network or private VPN? [y/N]: "
+        ).strip().lower()
+        values["allow_insecure_http"] = answer in {"y", "yes"}
 
     config = AgentConfig(
         server_url=values["server_url"],
