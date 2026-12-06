@@ -1,6 +1,3 @@
-# NEON SENTINEL DLP dependencies
-#
-# Server, database, detection, and tests currently use Python 3.10+ standard library.
-# Clipboard monitoring is the only component that currently requires an external package.
-
+# Runtime dependencies for the Server and Windows endpoint Agent
+Flask>=3.0
 pyperclip>=1.9.0

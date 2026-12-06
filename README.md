@@ -1,15 +1,37 @@
-# NEON SENTINEL DLP — Phase 1
-Python 3.10+. Standard library only.
+# NEON SENTINEL DLP
 
-Initialize: `python run.py init-db`
-Test: `python -m unittest discover -s tests -v`
+A Python DLP prototype with a central policy-management Server and Windows endpoint Agent.
 
-The database starts empty. Tests use isolated temporary databases.
-This phase implements database, policies, rules, policy evaluation, event metadata,
-device inventory, incidents, administrator authentication primitives and audit logs.
-It does not implement Flask routes, browser UI, Agent communication, endpoint monitoring,
-or actual enforcement. The policy engine evaluates structured metadata only; raw file
-or clipboard contents are never accepted or stored.
+## Architecture
+- **Server:** owns administrators, devices, sensitive-data types, policies, rules, incidents, and audit records. It evaluates incoming Agent event metadata and returns the authoritative decision.
+- **Agent:** monitors clipboard and removable-drive activity, scans content locally using Server-defined patterns, applies endpoint mitigations for enforced BLOCK decisions, and sends metadata only. Raw content remains on the endpoint.
 
-Rule priority is ascending (1 is highest). First matching enabled rule wins.
-If none matches, the policy's default action is returned.
+## Setup
+Python 3.10+:
+```powershell
+py -3.10 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python run.py init-db
+python -m server.real_world_rules
+python -m server.api_routes
+```
+The Server starts on `127.0.0.1:5000`. Log in to the admin control panel, register a device, and issue its bearer token.
+
+Configure the Windows Agent in a second terminal:
+```powershell
+$env:DLP_SERVER_URL="http://127.0.0.1:5000"
+$env:DLP_DEVICE_ID="YOUR_DEVICE_ID"
+$env:DLP_API_TOKEN="YOUR_DEVICE_TOKEN"
+python -m agent.main
+```
+
+For isolated lab machines, configure `NEON_HOST=0.0.0.0` on the Server and explicitly set `DLP_ALLOW_INSECURE_HTTP=true` on the Agent if using HTTP. Do not expose the Flask development server over the public Internet.
+
+## Tests
+```powershell
+python -m unittest discover -s tests -v
+python -m unittest discover -s server/tests_new -v
+```
+
+See [AGENT.md](AGENT.md) for Agent configuration, endpoint behavior, and enforcement limitations.

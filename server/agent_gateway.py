@@ -101,3 +101,19 @@ def attach_agent_gateway(app,db_path=None):
         if not isinstance(b,dict): return err("bad_request","JSON object body required",400)
         ev=to_event(b,did); d=decide(ev,db_path); ev.update(decision=d["decision"],policy_id=d["policy_id"])
         return jsonify(data={"event_id":ev["event_id"],**d,"incident_id":record_with_incident(ev,db_path)}),201
+
+    @app.patch("/api/v1/agent/events/<eid>/enforcement")
+    @agent
+    def agent_enforcement(did,eid):
+        b=request.get_json(silent=True) if request.is_json else None
+        if not isinstance(b,dict) or set(b)!={"enforcement_status"}:
+            return err("bad_request","enforcement_status is required",400)
+        status=b["enforcement_status"]
+        if status not in ("NOT_APPLIED","APPLIED","FAILED","UNKNOWN"):
+            return err("bad_request","Invalid enforcement_status",400)
+        with db(db_path,True) as c:
+            cur=c.execute("UPDATE events SET enforcement_status=? WHERE event_id=? AND device_id=?",
+                          (status,eid,did))
+            if cur.rowcount!=1:
+                return err("not_found","Agent event not found",404)
+        return jsonify(data={"event_id":eid,"enforcement_status":status})

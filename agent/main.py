@@ -1,46 +1,111 @@
-"""Agent entry point.
-
-Starts the clipboard channel and sends captured events through local detection.
-"""
-
+"""NEON SENTINEL Windows endpoint Agent."""
 import logging
-
+import queue
+import signal
+import threading
+from queue import Empty
 from agent.channels.clipboard import monitor_clipboard
+from agent.channels.usb import monitor_usb
+from agent.client import AgentClient
+from agent.config import AgentConfig
 from agent.detection import analyze_event
+from agent.enforcement import apply_decision
+from agent.policy import PolicyCache
+from agent.polling import PolicyPoller
 
+logger=logging.getLogger(__name__)
+_SERVER_METADATA={"file_extension","file_size","source_type","destination_type","sensitive_types",
+    "detection_count","matched_pattern_ids","clipboard_char_count","application","process_name",
+    "mime_type","file_count","classification","source_pattern_id"}
 
 def configure_logging():
-    frmt = "%(asctime)s - %(levelname)s - %(name)s - %(message)s"
-    logging.basicConfig(
-        level=logging.INFO,
-        datefmt="%Y-%m-%d %H:%M:%S",
-        format=frmt,
-    )
+    logging.basicConfig(level=logging.INFO,
+        format="%(asctime)s - %(levelname)s - %(name)s - %(message)s",
+        datefmt="%Y-%m-%d %H:%M:%S")
 
+def _worker(source,events,stop,name):
+    try:
+        for event in source:
+            if stop.is_set(): break
+            try: events.put(event,timeout=1)
+            except queue.Full: logger.error("Event queue full; event dropped id=%s channel=%s",event.event_id,name)
+    except Exception:
+        logger.exception("%s monitor stopped unexpectedly",name)
+
+def build_event_report(event,findings):
+    """Create the strict metadata-only request accepted by the Server gateway."""
+    metadata={key:value for key,value in event.metadata.items() if key in _SERVER_METADATA}
+    metadata.update({"sensitive_types":findings["sensitive_types"],
+        "matched_pattern_ids":findings["matched_pattern_ids"],
+        "detection_count":findings["detection_count"]})
+    if findings.get("source_pattern_id"):
+        metadata["source_pattern_id"]=findings["source_pattern_id"]
+    return {"event_id":event.event_id,"channel":event.channel,"event_type":event.event_type,
+        "timestamp":event.timestamp,"content_type":event.content_type,
+        "content_length":event.content_length,"findings_metadata":metadata}
+
+def process_event(event,cache,client,config):
+    findings=analyze_event(event,cache.bundle)
+    decision=None
+    server_recorded=False
+    if client:
+        try:
+            decision=client.report_event(build_event_report(event,findings))
+            server_recorded=True
+        except Exception:
+            logger.warning("Server decision request failed; using cached policy if available",exc_info=True)
+    if decision is None:
+        decision=cache.evaluate(event,findings)
+    enforcement=apply_decision(event,decision,
+        enforce_clipboard_block=config.enforce_clipboard_block,
+        enforce_usb_removal=config.enforce_usb_removal)
+    if client and server_recorded:
+        try:
+            client.report_enforcement(event.event_id,enforcement)
+        except Exception:
+            logger.warning("Could not update final enforcement status on Server",exc_info=True)
+    logger.info("Event id=%s channel=%s types=%s decision=%s enforcement_required=%s enforcement=%s",
+        event.event_id,event.channel,findings["sensitive_types"],decision.get("decision"),
+        decision.get("enforcement_required",False),enforcement)
+    return {"findings":findings,"decision":decision,"enforcement_status":enforcement}
 
 def main():
     configure_logging()
-    logger = logging.getLogger(__name__)
-    logger.info("DLP Agent has started")
+    config=AgentConfig().validate()
+    logger.info("NEON SENTINEL Agent starting")
+    stop=threading.Event()
+    events=queue.Queue(maxsize=1000)
+    cache=PolicyCache(config.state_dir/"policy.json")
+    client=AgentClient(config.server_url,config.api_token) if config.server_url else None
+    poller=PolicyPoller(client,cache,config.poll_interval,stop)
+    if client:
+        poller.refresh_once()
+        poller.start()
+    workers=[]
+    if config.enable_clipboard:
+        workers.append(threading.Thread(target=_worker,
+            args=(monitor_clipboard(stop,config.clipboard_interval),events,stop,"clipboard"),daemon=True))
+    if config.enable_usb:
+        workers.append(threading.Thread(target=_worker,
+            args=(monitor_usb(stop,config.usb_interval,config.max_file_bytes),events,stop,"usb"),daemon=True))
+    for worker in workers: worker.start()
+    def shutdown(*_):
+        logger.info("Shutdown requested")
+        stop.set()
+    signal.signal(signal.SIGINT,shutdown)
+    if hasattr(signal,"SIGTERM"): signal.signal(signal.SIGTERM,shutdown)
+    try:
+        while not stop.is_set():
+            try: event=events.get(timeout=0.5)
+            except Empty: continue
+            try: process_event(event,cache,client,config)
+            except Exception: logger.exception("Event processing failed id=%s",event.event_id)
+            finally: events.task_done()
+    finally:
+        stop.set()
+        for worker in workers: worker.join(timeout=3)
+        if client: poller.join(timeout=3)
+        logger.info("NEON SENTINEL Agent stopped")
 
-    for event in monitor_clipboard():
-        result = analyze_event(event)
-
-        if result["detection_count"] > 0:
-            logger.warning(
-                "Sensitive data detected: event_id=%s channel=%s "
-                "types=%s detection_count=%d",
-                result["event_id"],
-                result["channel"],
-                result["sensitive_types"],
-                result["detection_count"],
-            )
-        else:
-            logger.info(
-                "Clipboard event analyzed: event_id=%s no sensitive patterns found",
-                result["event_id"],
-            )
-
-
-if __name__ == '__main__':
+if __name__=="__main__":
     main()

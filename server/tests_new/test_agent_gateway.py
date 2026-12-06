@@ -27,7 +27,11 @@ class AgentGatewayTests(unittest.TestCase):
    self.assertEqual(a.get("/api/v1/agent/policy",headers={**H,"If-None-Match":r.headers["ETag"]}).status_code,304)
    d=a.post("/api/v1/agent/events",json=REPORT,headers=H).get_json()["data"]
    self.assertEqual(d["decision"],"BLOCK"); self.assertIsNotNone(d["incident_id"])
+   self.assertTrue(d["enforcement_required"])
+   updated=a.patch("/api/v1/agent/events/a1/enforcement",json={"enforcement_status":"APPLIED"},headers=H)
+   self.assertEqual(updated.status_code,200)
    with db(p) as x: ev=dict(x.execute("SELECT * FROM events WHERE event_id='a1'").fetchone())
+   self.assertEqual(ev["enforcement_status"],"APPLIED")
    self.assertEqual((ev["device_id"],ev["decision"],ev["event_timestamp"]),("pc1","BLOCK",REPORT["timestamp"]))
    self.assertIn('"clipboard_char_count": 42',ev["findings_metadata"])
    self.assertEqual(a.post("/api/v1/agent/events",json={**REPORT,"event_id":"a2","content":"secret"},headers=H).status_code,400)  # raw content refused
