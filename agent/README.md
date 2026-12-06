@@ -10,7 +10,11 @@ From the directory that contains the copied `agent` folder:
 py -m pip install -r agent\requirements.txt
 ```
 
-## Start
+## Start from PyCharm
+
+Open `agent/main.py` and click **Run**. If PyCharm asks for a working directory, set it to the `agent` folder itself. The imports support direct script execution as well as package execution.
+
+You can also start it from the directory containing `agent`:
 
 ```powershell
 py -m agent
@@ -21,7 +25,7 @@ On first launch, enter:
 2. The Device ID registered in the Server dashboard.
 3. The device API token issued by the Server dashboard.
 
-The Agent saves these settings under `%USERPROFILE%\.neon_sentinel\agent_config.json`. Later launches need only `py -m agent`.
+The Agent saves these settings under `%USERPROFILE%\\.neon_sentinel\\agent_config.json`. Later launches need only **Run** in PyCharm or `py -m agent`.
 
 For HTTP, explicitly confirm that the connection is on an isolated, trusted lab LAN. Use HTTPS outside that environment. Keep the device token private.
 
