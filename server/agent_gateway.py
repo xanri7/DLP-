@@ -55,12 +55,14 @@ def attach_agent_gateway(app,db_path=None):
             c.execute(f"UPDATE devices SET status='ONLINE',last_seen_at={NOW} WHERE device_id=?",(r["device_id"],))
         return r["device_id"]
     def agent(f):
-        def w():
+        from functools import wraps
+        @wraps(f)
+        def w(*args,**kwargs):
             did=device()
             if did is None: return err("unauthorized","Valid device token required",401)
             if did is False: return err("forbidden","Device is disabled",403)
-            return f(did)
-        w.__name__=f.__name__; return w
+            return f(did,*args,**kwargs)
+        return w
     def admin_json():
         if not session.get("admin_id"): return err("unauthorized","Administrator login required",401)
         if not isinstance(request.get_json(silent=True) if request.is_json else None,dict): return err("bad_request","JSON object body required",400)
