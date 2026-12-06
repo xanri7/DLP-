@@ -26,7 +26,7 @@ def start_server():
     print("[*] Loading default and Real-World Protection rules...")
     seed_protection_rules(db_path)
 
-    host = os.environ.get("NEON_HOST", "127.0.0.1")
+    host = os.environ.get("NEON_HOST", "0.0.0.0")
     port = int(os.environ.get("NEON_PORT", "5000"))
 
     app = create_app(db_path=db_path)
