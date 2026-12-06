@@ -30,7 +30,16 @@ In PowerShell window 1, run:
 py run.py
 ```
 
-This single command initializes/migrates the database, seeds the default sensitive-data types and **Real-World Protection** policy/rules if they do not already exist, and starts the API/dashboard. You no longer need to run separate database initialization, rule seeding, or API startup commands.
+This single command initializes/migrates the database, creates the default demo administrator if needed, seeds the default sensitive-data types and **Real-World Protection** policy/rules if they do not already exist, and starts the API/dashboard. You no longer need separate database initialization, rule seeding, or API startup commands.
+
+Because the Agent is on another machine, bind the Server to the LAN interface:
+
+```powershell
+$env:NEON_HOST = "0.0.0.0"
+py run.py
+```
+
+Allow inbound TCP port `5000` through Windows Firewall on the trusted lab network. The Agent must use this Server machine's LAN IP.
 
 Open http://127.0.0.1:5000 in your browser and sign in with the automatically created demo administrator:
 
