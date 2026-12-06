@@ -6,8 +6,8 @@ from server.real_world_rules import seed
 # Exactly what agent/ produces today: EventReport fields + analyze_event() result
 REPORT={"event_id":"a1","channel":"CLIPBOARD","event_type":"COPY","timestamp":"2026-12-06T10:00:00+00:00","content_type":"TEXT","content_length":42,
         "findings_metadata":{"sensitive_types":["AWS_ACCESS_KEY"],"matched_pattern_ids":["AWS_ACCESS_KEY_V1"],"detection_count":1},
-        "decision":"BLOCK","policy_id":"policy-local","policy_version":"local-v1",
-        "matched_rule_id":"local-rule","enforcement_required":True}
+        "decision":"ALERT","policy_id":"policy-local","policy_version":"local-v1",
+        "matched_rule_id":"local-rule","enforcement_required":False}
 class AgentGatewayTests(unittest.TestCase):
  def test_flow(self):
   with tempfile.TemporaryDirectory() as t:
@@ -30,13 +30,13 @@ class AgentGatewayTests(unittest.TestCase):
    self.assertIn("AWS_ACCESS_KEY",[x["sensitive_type"] for b in doc["policies"] for x in b["rules"]])
    self.assertEqual(a.get("/api/v1/agent/policy",headers={**H,"If-None-Match":r.headers["ETag"]}).status_code,304)
    d=a.post("/api/v1/agent/events",json=REPORT,headers=H).get_json()["data"]
-   self.assertEqual(d["decision"],"BLOCK"); self.assertIsNotNone(d["incident_id"])
-   self.assertTrue(d["enforcement_required"]); self.assertEqual(d["policy_version"],"local-v1")
-   updated=a.patch("/api/v1/agent/events/a1/enforcement",json={"enforcement_status":"APPLIED"},headers=H)
+   self.assertEqual(d["decision"],"ALERT"); self.assertIsNotNone(d["incident_id"])
+   self.assertFalse(d["enforcement_required"]); self.assertEqual(d["policy_version"],"local-v1")
+   updated=a.patch("/api/v1/agent/events/a1/enforcement",json={"enforcement_status":"NOT_APPLIED"},headers=H)
    self.assertEqual(updated.status_code,200)
    with db(p) as x: ev=dict(x.execute("SELECT * FROM events WHERE event_id='a1'").fetchone())
-   self.assertEqual(ev["enforcement_status"],"APPLIED")
-   self.assertEqual((ev["device_id"],ev["decision"],ev["event_timestamp"]),("pc1","BLOCK",REPORT["timestamp"]))
+   self.assertEqual(ev["enforcement_status"],"NOT_APPLIED")
+   self.assertEqual((ev["device_id"],ev["decision"],ev["event_timestamp"]),("pc1","ALERT",REPORT["timestamp"]))
    self.assertIn('"clipboard_char_count": 42',ev["findings_metadata"])
    self.assertIn('"policy_version": "local-v1"',ev["findings_metadata"])
    self.assertEqual(a.post("/api/v1/agent/events",json={**REPORT,"event_id":"a2","content":"secret"},headers=H).status_code,400)  # raw content refused
